@@ -11,6 +11,6 @@ homepage: https://github.com/CBFerrum/ferrum-app-itsm
 support: https://github.com/CBFerrum/ferrum-app-itsm/issues
 runtime: native
 platform: ">=0.4.0, <0.5"
-requires: {itsm: ">=0.7", telecom: ">=0.9"}
+requires: {itsm: ">=0.10", telecom: ">=0.9"}
 packages: [itsm_telecom]
 uninstall: ask
