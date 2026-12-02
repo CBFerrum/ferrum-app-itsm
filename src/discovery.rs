@@ -190,11 +190,16 @@ pub(crate) async fn take(k: &Kernel, user: &Ctx, report: &Report, base: &str) ->
         let key = if again { format!("{base}:{i}:again") } else { format!("{base}:{i}") };
         Invocation::new(REPORT_ITEM, json!({"id": source, "params": params_of(f)})).key(key)
     };
-    let (mut created, mut updated, mut refused) = (0, 0, Vec::new());
+    let (mut created, mut updated, mut repeated, mut refused) = (0, 0, 0, Vec::new());
     let mut later = Vec::new();
     for (i, f) in report.items.iter().enumerate() {
         match k.invoke(user, call(i, f, false)).await {
             Ok(r) => {
+                // A repeat under the same key answers the receipt's record afresh, not what was done: it only counts.
+                if r.repeated {
+                    repeated += 1;
+                    continue;
+                }
                 if r.result["created"] == json!(true) {
                     created += 1;
                 } else {
@@ -224,7 +229,7 @@ pub(crate) async fn take(k: &Kernel, user: &Ctx, report: &Report, base: &str) ->
             Err(e) => refused.push(json!({"key": f.key, "error": said(&e)})),
         }
     }
-    Ok(json!({"created": created, "updated": updated, "refused": refused}))
+    Ok(json!({"created": created, "updated": updated, "repeated": repeated, "refused": refused}))
 }
 
 impl Found {

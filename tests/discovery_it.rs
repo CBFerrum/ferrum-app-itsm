@@ -249,7 +249,7 @@ async fn a_report_sent_again_under_its_key_changes_nothing(t: &T, agent: &Ctx) {
     report(t, agent, Some("tool-run-1"), body.clone()).await.unwrap();
     let seen = t.item("keyed-one").await.unwrap()["last_seen_at"].clone();
     let again = report(t, agent, Some("tool-run-1"), body).await.unwrap();
-    assert_eq!(again["created"], json!(1), "the first answer, repeated: {again}");
+    assert_eq!((&again["created"], &again["updated"], &again["repeated"]), (&json!(0), &json!(0), &json!(1)), "the repeat is counted, not done: {again}");
     assert_eq!(t.item("keyed-one").await.unwrap()["last_seen_at"], seen, "nothing done twice");
 }
 
