@@ -86,13 +86,18 @@ async fn scenario() {
     let db = Db::connect(DbConfig { url, max_connections: 16, ..Default::default() }).await.expect("connect");
     sqlx::raw_sql("drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
     let mut packages = ferrum_domain::packages().expect("platform packages");
-    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE));
+    packages.extend(
+        ferrum_app_itsm::packages()
+            .expect("app packages")
+            .into_iter()
+            .filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE && p.name() != ferrum_app_itsm::VOICE_PACKAGE),
+    );
     let files = std::collections::BTreeMap::from([("package.yaml".to_string(), BLIND.to_string())]);
     packages.push(ferrum_meta::catalog::load_package_files(&files).expect("the test's package"));
     let catalog = Catalog::from_packages(packages).expect("catalog");
     let mut hooks = HookRegistry::default();
     ferrum_domain::register(&mut hooks);
-    ferrum_app_itsm::register(&mut hooks);
+    hooks.app("itsm", &[], ferrum_app_itsm::register);
     let k = Kernel::boot(db, catalog, hooks, KernelSettings::default(), None).await.expect("boot");
     ferrum_domain::maintenance(&k).await.expect("partitions");
     for source in ferrum_app_itsm::reports() {

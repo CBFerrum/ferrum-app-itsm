@@ -294,6 +294,19 @@
         effect: transactional_action
         returns: {type: object, properties: {status: {type: string}, made: {type: array, items: {type: object, properties: {entity: {type: string}, id: {type: string, format: uuid}, number: {type: [string, "null"]}}}}}}
         completion: "The incident is In Progress again and a note its caller sees says what is still wrong, committed with this receipt; refused once it has been resolved longer than the settings' days to reopen"
+    - name: acknowledge
+      label: Take It
+      permission: write
+      roles: [Service Desk, Change Manager]
+      condition: "doc.status == 'New' || doc.status == 'In Progress'"
+      params: [{name: by, type: email, label: Taken by, description: "Becomes the assignee when the incident has none"}]
+      effects:
+        - {type: set_fields, values: {status: "'In Progress'"}}
+        - {type: set_fields, when: "has(params.by) && !isEmpty(params.by) && isEmpty(doc.assigned_to)", values: {assigned_to: params.by}}
+      contract:
+        effect: transactional_action
+        returns: {type: object, properties: {status: {type: string}}}
+        completion: "The incident is In Progress and, when it had no assignee, the person who took it is the assignee, committed with this receipt; taking one already In Progress changes nothing"
     - name: declare_major
       label: Declare Major
       permission: write

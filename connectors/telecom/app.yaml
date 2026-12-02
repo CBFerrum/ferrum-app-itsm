@@ -1,0 +1,16 @@
+# IT Services' connector with Telecom: page the on-call engineer by a call, and let pressing 1 take the incident.
+# Offered where both apps are installed; ships with IT Services.
+id: itsm-telecom
+name: IT Services and Telecom
+version: 0.1.0
+publisher: cbferrum
+summary: Call the people on an assignment group's roster in order until one presses 1 to take the incident
+categories: [connector, support]
+license: AGPL-3.0-only
+homepage: https://github.com/CBFerrum/ferrum-app-itsm
+support: https://github.com/CBFerrum/ferrum-app-itsm/issues
+runtime: native
+platform: ">=0.4.0, <0.5"
+requires: {itsm: ">=0.7", telecom: ">=0.9"}
+packages: [itsm_telecom]
+uninstall: ask
