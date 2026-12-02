@@ -255,6 +255,10 @@ async fn scenario() {
 
     // ───────────── discovery ─────────────
     let agent = t.user("scanner@acme.test", &["Discovery Agent"]).await;
+    // A source is listened to once a Configuration Manager (here the administrator) has registered it.
+    for source in ["scanner-dc1", "cloud-inventory"] {
+        t.insert(&t.admin, "DiscoverySource", json!({"source_name": source})).await;
+    }
     let found = |key: &str, name: &str, extra: Value| {
         let mut v = json!({"key": key, "name": name});
         v.as_object_mut().unwrap().extend(extra.as_object().cloned().unwrap_or_default());

@@ -1,5 +1,5 @@
 package: itsm
-version: 0.3.0
+version: 0.6.0
 label: IT Services
 description: "Configuration items and their dependencies, a service catalog, incidents by priority with their targets, problems, and changes with approval, conflicts, freezes and impact"
 depends: [core]
@@ -9,7 +9,7 @@ modules:
     label: IT Services
     icon: headset
     order: 57
-    items: [Incident, CatalogRequest, Problem, ItChange, ChangeType, ChangeTemplate, RiskQuestion, ConfigurationItem, CiClass, RelationType, ServiceOffering, KnownError, RequestTask, ChangeFreeze, ItGroup, ItCategory, PriorityMatrix, ItNote, ItsmSettings, report:itsm_open_incidents, report:itsm_target_compliance, report:itsm_time_to_resolve, report:itsm_requests_by_item, report:itsm_change_success, report:itsm_change_calendar]
+    items: [Incident, CatalogRequest, Problem, ItChange, ChangeType, ChangeTemplate, RiskQuestion, ConfigurationItem, DiscoverySource, CiClass, RelationType, ServiceOffering, KnownError, RequestTask, ChangeFreeze, ItGroup, ItCategory, PriorityMatrix, ItNote, ItsmSettings, report:itsm_open_incidents, report:itsm_target_compliance, report:itsm_time_to_resolve, report:itsm_requests_by_item, report:itsm_change_success, report:itsm_change_calendar]
 
 roles:
   - name: Service Desk
@@ -59,6 +59,7 @@ roles:
     description: Keeps the configuration items, their relations, and the service catalog.
     permissions:
       - {entity: ConfigurationItem, read: true, write: true, create: true, export: true, import: true}
+      - {entity: DiscoverySource, read: true, write: true, create: true}
       - {entity: CiClass, read: true, write: true, create: true}
       - {entity: RelationType, read: true, write: true, create: true}
       - {entity: ServiceOffering, read: true, write: true, create: true}
@@ -81,9 +82,10 @@ roles:
       - {entity: ItCategory, read: true}
       - {entity: KnownError, read: true, where: {published: true}}
   - name: Discovery Agent
-    description: "A discovery tool's account: reports what it finds to IT Services' discovery intake, and reads configuration items."
+    description: "A discovery tool's account: reports what it finds to IT Services' discovery intake, as a registered source, and reads configuration items."
     permissions:
       - {entity: ConfigurationItem, read: true}
+      - {entity: DiscoverySource, read: true}
       - {entity: CiClass, read: true}
       - {entity: RelationType, read: true}
   - name: Requester

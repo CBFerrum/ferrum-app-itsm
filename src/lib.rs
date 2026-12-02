@@ -49,6 +49,7 @@ pub fn packages() -> std::result::Result<Vec<ferrum_meta::Package>, ferrum_meta:
 pub fn register(hooks: &mut HookRegistry) {
     hooks
         .register("ConfigurationItem", Arc::new(cmdb::CiHook))
+        .register("DiscoverySource", Arc::new(discovery::SourceHook))
         .register("CatalogRequest", Arc::new(desk::RequestHook))
         .register("ServiceOffering", Arc::new(desk::OfferingHook))
         .register("RequestTask", Arc::new(desk::TaskHook))
@@ -93,6 +94,7 @@ pub async fn maintenance_at(k: &Kernel, tenant: Uuid, now: DateTime<Utc>) -> Res
     defaults::ensure_board(k, &ctx, upgraded).await?;
     let mut tx = k.db.tenant_tx(tenant).await?;
     defaults::ensure_calendar(&mut tx, tenant).await?;
+    discovery::ensure_sources(k, &ctx, &mut tx).await?;
     discovery::mark_missing(k, &ctx, &mut tx, now).await?;
     if connected {
         assets::refresh(k, &ctx, &mut tx).await?;

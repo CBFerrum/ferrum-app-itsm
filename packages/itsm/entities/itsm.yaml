@@ -79,6 +79,53 @@
   unique: [[discovered_by, discovery_key]]
   list: {columns: [ci_name, ci_type, status, environment, criticality, owner, missing_since], sort: ci_name asc}
 
+- name: DiscoverySource
+  label: Discovery Source
+  label_plural: Discovery Sources
+  kind: master
+  module: itsm
+  title_field: source_name
+  description: A scanner, an inventory or an agent that reports configuration items. Only a registered, active source is listened to; where two report one item, the one with the lower priority number keeps it.
+  fields:
+    - {name: source_name, type: data, required: true, unique: true, max_length: 60, in_list: true, label: Name, description: "What the tool calls itself in its reports: letters, digits, spaces, dots, dashes or underscores"}
+    - {name: active, type: check, default: true, in_list: true, in_filter: true, description: "Reports of a source switched off are refused"}
+    - {name: priority, type: int, default: 10, min: 1, max: 100, in_list: true, description: "Where two sources report one item, the lower number keeps it"}
+    - {name: missing_days, type: int, default: 7, min: 1, max: 365, label: Days Until Not Seen}
+    - {name: on_missing, type: select, options: [Flag, Retire], default: Flag, label: When Not Seen, description: "Flag: marked not seen and its owner told. Retire: its status becomes Retired as well"}
+  actions:
+    # Pressed by a tool's account or a Configuration Manager (the handler checks the role), never a button: a tool reads
+    # its source and does not write it, so it cannot change its own priority. It changes items, never the source.
+    - name: report_item
+      label: Report an Item
+      permission: read
+      hidden: true
+      condition: "doc.active"
+      condition_message: "This discovery source is switched off"
+      params:
+        - {name: key, type: data, label: Key, required: true, description: "What this source calls the item, 1 to 200 characters"}
+        - {name: name, type: data, label: Name, required: true, description: "1 to 140 characters"}
+        - {name: type, type: select, label: Type, options: [Business Service, Application, Server, Database, Network Device, Laptop, Other]}
+        - {name: serial_number, type: data, label: Serial Number}
+        - {name: location, type: data, label: Location}
+        - {name: environment, type: select, label: Environment, options: [Production, Staging, Test, Development]}
+        - {name: details, type: text, label: Details, description: "A JSON object of what the source knows: system, addresses, hardware"}
+        - {name: runs_on, type: data, label: Runs On, description: "The key of another item of this source"}
+        - {name: depends_on, type: data, label: Depends On, description: "The key of another item of this source"}
+        - {name: connects_to, type: data, label: Connects To, description: "The key of another item of this source"}
+      contract:
+        effect: transactional_action
+        retention_days: 7
+        returns:
+          type: object
+          properties:
+            entity: {type: string, const: ConfigurationItem}
+            id: {type: string, format: uuid, x-ferrum-link: ConfigurationItem}
+            number: {type: [string, "null"]}
+            created: {type: boolean}
+            relations: {type: object, description: "For each of runs_on, depends_on, connects_to given: linked, already, unknown (this source has not reported that key yet) or refused with why (it would loop)"}
+        completion: "The item is this source's, new or the one it was matched to, with what the source said of it and seen now; what people keep of it is untouched. Each relation named is added unless it is there, its other item is not known yet, or it would loop. Committed with this receipt"
+  list: {columns: [source_name, active, priority, missing_days, on_missing], sort: source_name asc}
+
 - name: OfferingQuestion
   label: Question
   kind: child
