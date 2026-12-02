@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.9.0
+
+Needs the same platform as 0.6.0. The `itsm` package is 0.6.0: one new entity, `Release`, and one field on ItChange
+(`release`). `ui/dist` rebuilt.
+
+- **Releases group changes.** A release (`REL-2026-00001`) has its deployment plan, rollback plan, notes, owner and window.
+  Changes join it with Add a Change and leave with Take a Change Out while it is planned or scheduled; a change is in one
+  release at most (a release that was cancelled lets it go), and a closed, rejected or failed change does not join. A
+  Change Manager schedules it (it needs its window), marks it deployed only once every change in it is implemented
+  (refused with the numbers of those that are not, or when it has none), rolls it back with why, or cancels it. Each change
+  keeps its own approval, clash and freeze rules; rolling back a release leaves its changes as they were.
+- A change's `release` is set only from the release; the change's page names its release as a link, and the change calendar
+  has a Release column.
+- Not built: builds and environments, and an approval of the release on top of each change's own.
+
+## 0.8.0
+
+Needs the same platform as 0.6.0. The `itsm` package is 0.5.0: one new entity, `MajorReview` (with its actions table),
+one field on Incident (`bridge_url`) and one on IT Services Settings (`update_due_made`). `ui/dist` rebuilt.
+
+- **A major incident's bridge.** Declaring a major incident takes where the people working it meet (the address of a call
+  or a channel, `https://` only; anything else refuses the whole declaration, so nothing is sent). The major incident's page
+  shows it as a link that opens apart from the page. The subscribers are not sent it: they are the people affected, not the
+  people on the call.
+- **A reminder when the next update falls due.** A scheduled automation, "IT Services: major incident update due", tells the
+  major incident manager at each declared, open major incident's next update time, once for each time; a new time after an
+  update schedules the next. It is made once for a workspace by the upkeep; a workspace that edits, switches off or deletes
+  it keeps its choice.
+- **A post-incident review.** `Incident.open_review` (Start the Review, for the Service Desk or a Change Manager who may
+  change the incident) on a resolved declared major incident makes its one review (`PIR-2026-00001`) with the resolution as
+  its summary and the manager as its owner, or finds the one it has. A review keeps what happened and when, the root cause,
+  what went well, what to improve and actions with an owner and a day; published, it says its root cause.
+- Not built: opening a call or a chat channel automatically, stakeholder groups beyond the service's subscribers, a public
+  status page.
+
+## 0.7.0
+
+Needs the same platform as 0.6.0. The `itsm` package is 0.4.0: one new entity, `DiscoverySource` (its table is made by the
+package update). Its labels are in the Arabic and Hindi name catalogs.
+
+- **Discovery goes through a declared operation** (a fault: `POST /api/app/itsm/discovery` created and updated items with
+  engine rights outside any operation, one transaction per lookup and per write, and no agent could do it). Each item is
+  reported by `itsm.discovery_source.report_item` on the source's record: one item, one transaction with the source's row
+  locked, one receipt kept seven days. The route keeps its body and its answer (`{created, updated, refused}`) and only calls
+  that operation, once per item, under the request's `Idempotency-Key` (or one it makes) plus the item's place, so a report
+  sent again does nothing twice. An agent calls the same operation; `details` is the text of a JSON object.
+- **Sources are records.** A Configuration Manager registers each tool's source under Discovery Sources and may switch it
+  off; reports from a name with no record, or from a source switched off, are refused. A tool's account (Discovery Agent)
+  reads sources and presses the operation, which checks its role and never writes the source; it cannot change a source's
+  priority. **What a tool must
+  do first changes:** its source must be registered. A workspace whose tools reported before gets a source for each name its
+  items carry, by the upkeep, once.
+- **The stronger source keeps an item**: where two report one item, the one with the lower priority number keeps it; a
+  weaker one is refused as before ("reported by …, another source"). A source with no record counts as the weakest.
+- **More relations**: `depends_on` and `connects_to` are reported as `runs_on` is, each added once; one naming an item later
+  in the same report is linked on a second pass; one that would loop is refused with why and the item is still taken in.
+- **Retire when not seen**: each source says after how many days an item it no longer reports is not seen (7 by default)
+  and whether such an item is only flagged (as before) or retired as well.
+
 ## 0.6.3
 
 Needs the same platform as 0.6.0. The `itsm` package is 0.3.0 (declarations only: no table changes, no record changes).
