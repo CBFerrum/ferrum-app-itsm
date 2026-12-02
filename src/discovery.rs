@@ -453,3 +453,27 @@ pub(crate) async fn ensure_sources(k: &Kernel, ctx: &Ctx, tx: &mut Tx) -> Result
     }
     Ok(names.len())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(v: Value) -> Found {
+        serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn what_a_report_may_say() {
+        let item = json!({"key": "k", "name": "n"});
+        assert!(check(&Report { source: "scanner-dc1".into(), items: vec![found(item.clone())] }).is_ok());
+        assert!(check(&Report { source: "bad/source".into(), items: vec![found(item.clone())] }).is_err());
+        assert!(check(&Report { source: "s".into(), items: vec![] }).is_err());
+        assert!(check(&Report { source: "s".into(), items: (0..=MAX_ITEMS).map(|_| found(item.clone())).collect() }).is_err());
+        assert!(check_item(&found(json!({"key": "k", "name": "db", "type": "Server", "environment": "Test", "details": {"os": "x"}}))).is_ok());
+        assert!(check_item(&found(json!({"key": " ", "name": "db"}))).is_err());
+        assert!(check_item(&found(json!({"key": "k", "name": ""}))).is_err());
+        assert!(check_item(&found(json!({"key": "k", "name": "db", "type": "Toaster"}))).unwrap_err().contains("not one of"));
+        assert!(check_item(&found(json!({"key": "k", "name": "db", "environment": "Prod"}))).is_err());
+        assert!(check_item(&found(json!({"key": "k", "name": "db", "details": [1]}))).is_err());
+    }
+}
