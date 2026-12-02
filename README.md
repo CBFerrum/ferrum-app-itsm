@@ -7,13 +7,13 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.6.3-0369a1?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.0-0369a1?style=flat-square)](CHANGELOG.md)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Ferrum platform](https://img.shields.io/badge/runs%20on-Ferrum-2f5bea?style=flat-square)](https://github.com/CBFerrum/Ferrum)
 ![Rust](https://img.shields.io/badge/Rust-server-b7410e?style=flat-square&logo=rust)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-data-336791?style=flat-square&logo=postgresql&logoColor=white)
 ![React](https://img.shields.io/badge/React%20%2B%20TypeScript-interface-149eca?style=flat-square&logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-7%20Rust%20%2B%2014%20UI%20files-16a34a?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-11%20Rust%20%2B%2015%20UI%20files-16a34a?style=flat-square)
 
 ### Run IT the way ITIL describes it: know what you run, fix what breaks, change it safely.
 
@@ -42,13 +42,13 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 | | |
 |---|---|
-| **Version** | 0.6.3 (platform `>=0.4.0, <0.5`) |
+| **Version** | 0.9.0 (platform `>=0.4.0, <0.5`) |
 | **Kind** | Own interface at `/itsm/` (the desk, change flow and calendar, problems, major incidents, catalog, configuration items), plus generic records screens; a portal for employees |
-| **What it adds** | 29 entities (19 main, 10 child tables), 6 roles, 6 reports, 3 message templates, 7 notification automations, 1 approval policy per change and request, 1 menu module |
+| **What it adds** | 33 entities (22 main, 11 child tables), 6 roles, 6 reports, 3 message templates, 8 notification automations, 1 approval policy per change and request, 1 menu module |
 | **Depends on** | Ferrum core only |
 | **Works with** | Assets (connector `itsm-assets`), the platform's calendars, targets and approvals, discovery tools |
 | **Languages** | English, Arabic (right to left), Hindi; a workspace can change any interface word |
-| **Tests** | 7 Rust tests (five walk a whole IT department) and 14 interface test files |
+| **Tests** | 11 Rust tests (ten walk an IT department's scenarios) and 15 interface test files |
 | **Licence** | AGPL-3.0-only |
 
 ## 📸 Screenshots
@@ -124,15 +124,22 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 ### 🔌 Discovery
 
+- **Sources first.** A Configuration Manager registers each tool's source under Discovery Sources (its name, a
+  priority, the days until an item it no longer reports is not seen, and whether such an item is flagged or retired) and
+  may switch it off. A report from a name with no record, or from a source switched off, is refused.
 - **Intake.** Scanners, cloud inventories and agents report to `POST /api/app/itsm/discovery` with the API key of a
-  Discovery Agent: `{"source", "items": [{"key", "name", "type", "serial_number", "location", "environment", "details", "runs_on"}]}`,
-  up to 500 at a time.
-- **Matching.** By the key the source used before, else the serial number, else the name unless another source
-  reports that one. Otherwise the item is new and Live.
+  Discovery Agent: `{"source", "items": [{"key", "name", "type", "serial_number", "location", "environment", "details", "runs_on", "depends_on", "connects_to"}]}`,
+  up to 500 at a time, under an `Idempotency-Key` so a report sent again does nothing twice. The route only calls the
+  source's operation `itsm.discovery_source.report_item`, once per item; an agent calls the same operation itself.
+- **Matching.** By the key the source used before, else the serial number, else the name. An item another source
+  reports is taken only by a stronger source (a lower priority number). Otherwise the item is new and Live.
 - **What it never touches.** The name, owner, criticality, status, notes and relations people set.
-- **`runs_on`.** Adds that relation when missing, never one that loops. Each item refused says why.
-- **Not seen.** An item its source has not reported for 7 days is marked not seen since its last day, and its owner is
-  told (a notification kind). It is never retired by itself.
+- **Relations.** `runs_on`, `depends_on` and `connects_to` add that relation once, to another item of the same source
+  (one later in the report is linked on a second pass), never one that loops. Each item refused says why.
+- **Not seen.** An item its source has not reported for the source's days (7 unless it says otherwise) is marked not seen
+  since its last day, and its owner is told (a notification kind); retired as well where the source says Retire.
+- **Not built.** Ready-made descriptions for named cloud, directory or device-management products, and a screen of
+  refused duplicates (a refusal goes back to the tool).
 - **Outside inventory.** A connection described as `itsm_inventory` pulls an outside inventory hourly.
 
 ### 🧾 Assets (with the Assets app)
@@ -155,7 +162,11 @@ self-service portal in one open-source app, on the same data as the rest of your
 - **Links.** To a problem and to a change.
 - **Major incidents.** A P1 on a critical item is major. A manager declares one with a communication plan and sends
   updates; the screen shows who will be told (the subscribers of the incident's business service) and how the message reads, before it goes.
-  A next-update time and a manager are kept; ending it sends a resolved message. The wording is a message template a workspace edits.
+  A next-update time and a manager are kept, and the manager is reminded when the next update falls due; ending it sends a
+  resolved message. The wording is a message template a workspace edits. Its bridge (where the people working it meet,
+  an https address) is shown on its page.
+- **Post-incident review.** A resolved major incident starts its one review: what happened and when, the root cause, what
+  went well, what to improve, and actions with an owner and a day.
 - **Suggestions.** Known errors that fit what someone is typing appear beside the title, the catalog's search and a request's free text.
 
 ### 🛍️ Service catalog and requests
@@ -198,6 +209,10 @@ self-service portal in one open-source app, on the same data as the rest of your
 - **Freezes.** A time no normal change is scheduled in; emergencies only. The settings refuse or warn.
 - **Statuses.** Draft, Submitted, Approved, Implemented, Closed, Rejected, Failed.
 - **Review.** After implementation, a review with an outcome (Successful, Successful with Issues, Failed). A failed change can open an incident.
+- **Releases** (`REL-2026-00001`). Changes that go out together, with a deployment plan, rollback plan and window. Changes
+  join and leave while it is planned or scheduled (one release each); a Change Manager schedules it, marks it deployed
+  once every change in it is implemented, rolls it back with why, or cancels it. The change's page and the calendar name
+  its release. Builds and environments are not tracked, and a release has no approval of its own.
 
 ### 📝 Notes and conversations
 
@@ -224,7 +239,8 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 ### 🔔 Notifications
 
-Seven automations are made once for a workspace: callers told of an incident or request received, an incident resolved, a
+Eight automations are made once for a workspace (the eighth, the major incident's update reminder, once more for one made
+earlier): callers told of an incident or request received, an incident resolved, a
 request done and a comment meant for them, and an assignee told of an assignment. Edit their wording and conditions under
 Automations. Item owners are told when discovery no longer finds their item.
 
@@ -237,7 +253,7 @@ Automations. Item owners are told when discovery no longer finds their item.
 | **Mean Time to Resolve** | Elapsed hours from opened to resolved |
 | **Requests by Catalogue Item** | What people ask for most |
 | **Change Success** | Changes by type and outcome |
-| **Change Calendar** | Scheduled changes with their collisions and freezes |
+| **Change Calendar** | Scheduled changes with their release, collisions and freezes |
 
 A report groups, filters and shows only fields you may read: a grouping you cannot read is refused, a default you
 cannot read falls back to the next you can, and a column you cannot read is left out.
@@ -248,7 +264,7 @@ cannot read falls back to the next you can, and a column you cannot read is left
 - **Change Manager.** Approves or rejects changes and requests, and sets freezes, types, templates and questions.
 - **Configuration Manager.** Keeps the items, classes, relation types, catalog, groups, categories, matrix and settings.
 - **Requester, IT Self Service.** See above.
-- **Discovery Agent.** A tool's account for the intake.
+- **Discovery Agent.** A tool's account: reads sources and reports through its source's one operation; it cannot change a source.
 
 ### 🔒 Personal data
 
@@ -296,10 +312,13 @@ it affects, and the impact route shows who is hit.
 | **Catalog Request** | A request from the catalog | Offering, caller, answers, status, group, targets |
 | **Request Task** | One step of fulfilling a request | Step, group, status (Waiting, Open, Done), target |
 | **Problem** | The cause behind incidents | Status, workaround, root cause |
+| **Post-Incident Review** | What a major incident taught | Incident, status, root cause, actions with owners |
 | **Known Error** | A workaround as the desk finds it | Problem, service, symptoms, workaround |
-| **Change** | A change to something IT runs | Type, kind, risk, impact, window, plans, status, route, review |
+| **Change** | A change to something IT runs | Type, kind, risk, impact, window, plans, status, route, review, release |
+| **Release** | Changes that go out together | Plans, window, status (Planning, Scheduled, Deployed, Rolled Back, Cancelled) |
 | **Change Type, Change Template, Risk Question, Change Freeze** | How changes are classified and checked | Path, quorum, scores, window |
 | **Configuration Item** | Something IT runs | Class, type, status, environment, criticality, relations, discovery source |
+| **Discovery Source** | A tool that reports items | Name, active, priority, days until not seen, flag or retire |
 | **CI Class, Relation Type** | What items are and how they relate | Attributes, inverse, where a failure flows |
 | **Service Offering** | A catalog item | Questions, approval, fulfilment steps |
 | **IT Note** | A work note or comment | Visibility, author, posted at |
@@ -309,12 +328,12 @@ it affects, and the impact route shows who is hit.
 
 | Role | What it can do |
 |---|---|
-| **Service Desk** | Incidents, requests, tasks, problems, known errors, notes |
-| **Change Manager** | Changes, types, templates, freezes, request approvals |
-| **Configuration Manager** | Items, classes, relations, catalog, groups, categories, matrix and settings |
+| **Service Desk** | Incidents, requests, tasks, problems, known errors, post-incident reviews, notes |
+| **Change Manager** | Changes, releases, types, templates, freezes, request approvals |
+| **Configuration Manager** | Items, discovery sources, classes, relations, catalog, groups, categories, matrix and settings |
 | **Requester** | Asks from the catalog and follows their requests |
 | **IT Self Service** | Portal: own incidents and requests, comments, confirm or reopen |
-| **Discovery Agent** | Reports to the discovery intake |
+| **Discovery Agent** | Reports to the discovery intake as a registered source |
 
 Reports: six, listed under Features. Print formats: none ship. Messages: three major-incident messages.
 
@@ -322,12 +341,12 @@ Reports: six, listed under Features. Print formats: none ship. Messages: three m
 
 | With | How | Needs |
 |---|---|---|
-| **Discovery tools** | Network scanners, cloud inventories and agents post what they find to the intake | A Discovery Agent API key |
+| **Discovery tools** | Network scanners, cloud inventories and agents post what they find to the intake | A registered source and a Discovery Agent API key |
 | **Outside inventory** | A described connection pulls items hourly | The inventory's API and a key |
 | **Assets** (`itsm-assets`) | An item is a fixed asset: custodian, location and warranty kept as Assets changes them | Assets and ERP installed |
 | **Platform calendars and service targets** | `itsm_hours` and the targets of incidents, requests and tasks | Platform |
 | **Platform approvals** | Change board and request approver groups, reminders and escalation | Platform |
-| **Notifications and automations** | Seven shipped automations, editable | Platform; mail for email |
+| **Notifications and automations** | Eight shipped automations, editable | Platform; mail for email |
 | **Portal** | IT Self Service people use the catalog and follow requests | Portal switched on |
 | **MCP** | AI agents work with the records and press every action through the gate, each with its contract, under each person's permissions | Platform's MCP server |
 
@@ -353,7 +372,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 | Risk questionnaire sets change risk | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Change calendar with collisions and freezes | ✅ | ✅ | 🟡 | ✅ | 🟡 | 🟡 |
 | Change templates and standard changes | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Release management | ❌ | ✅ | 🟡 | ✅ | ✅ | ❌ |
+| Release management | 🟡⁷ | ✅ | 🟡 | ✅ | ✅ | ❌ |
 | Configuration database with classes and relations | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Impact route through relations | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Discovery of devices | 🟡² | ✅ | 🟡 | ✅ | ✅ | ✅ |
@@ -370,12 +389,13 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 | Open source | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | No per-agent subscription | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
-¹ A manager declares it, sends updates to the service's subscribers and ends it. There is no bridge and no post-incident review yet.
-² Tools report to an intake; the app does not scan networks or read cloud accounts itself.
+¹ A manager declares it with its bridge, sends updates to the service's subscribers, is reminded when the next is due, ends it and reviews it afterwards. The call or channel is not opened by itself, and only the service's subscribers are told (no stakeholder groups, no public status page).
+² Tools report to an intake as registered sources, with priority between them and retirement when not seen; the app does not scan networks or read cloud accounts itself, and ships no description of a named product.
 ³ Six reports; no shipped dashboard.
 ⁴ Fields, rules and automations are added in Studio; the lifecycle states are fixed.
 ⁵ Items can be linked to fixed assets with the Assets app; nothing else is linked yet.
 ⁶ Jira Service Management Data Center is self-managed.
+⁷ Releases group, schedule, deploy and roll back changes; builds and environments are not tracked.
 
 ### 🏆 Where IT Services stands out
 
@@ -393,7 +413,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 - 📟 **On-call schedules and paging.**
 - 🤖 **AI**: virtual agents, summaries and suggested resolutions.
 - 📱 **Native apps, chat-ops and satisfaction surveys.**
-- 📦 **Release management** and years of marketplace integrations.
+- 📦 **Builds and environments in release management**, and years of marketplace integrations.
 
 > [!NOTE]
 > Leader columns are from public product information as of November 2026 and may change.
@@ -402,6 +422,9 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 
 ### ✅ Recently shipped
 
+- [x] **0.9.0.** Releases: changes grouped, scheduled, deployed once implemented, rolled back with why; the calendar names the release.
+- [x] **0.8.0.** A major incident's bridge, a reminder when its next update falls due, and its post-incident review.
+- [x] **0.7.0.** Discovery through one declared operation from registered sources: priority between sources, depends-on and connects-to, retire when not seen.
 - [x] **0.6.3.** Every action says what it promises (an agent calls each through the gate under a key); a caller's and a subscriber's data is declared, so an erasure reaches them.
 - [x] **0.6.2.** Reports group, filter and show only what you may read; a default you cannot read falls back to one you can.
 - [x] **0.6.1.** Confirming or rejecting a resolution needs the right to change the incident: its caller (the portal rule names both) or the desk.
@@ -426,7 +449,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 ### 🔭 Later
 
 **Incidents**
-- [ ] Major incident bridge, stakeholder roles and a post-incident review.
+- [ ] Stakeholder groups for a major incident, and its call or channel opened by itself.
 - [ ] A major incident's message shown as the workspace edited it, not as the package ships it.
 - [ ] Child and duplicate incidents, with a parent major incident closing its children.
 - [ ] Auto-close of resolved incidents after some days.
@@ -437,7 +460,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 - [ ] The employee as the caller by link rather than by address.
 
 **Changes**
-- [ ] Release management: bundle changes and deployment windows.
+- [ ] Builds and environments beside a release.
 - [ ] Conflicts across dependent items and services, not only the same one.
 
 **Configuration**
@@ -460,9 +483,9 @@ installed too.
 2. Give people the roles: Service Desk, Change Manager and Configuration Manager. Give IT Self Service to employees for the portal.
 3. Create groups (with leads and members) and check the categories and the Priority Matrix that ship. Edit the working calendar `itsm_hours` under Admin, Calendars.
 4. Add members to the Change Board and Emergency Change Board groups, and choose the change approval setting.
-5. Add configuration items, or create a Discovery Agent account, give it an API key and point your discovery tool at `POST /api/app/itsm/discovery`.
+5. Add configuration items, or register your discovery tool's source under Discovery Sources, create a Discovery Agent account, give it an API key and point the tool at `POST /api/app/itsm/discovery`.
 6. Add service offerings with their questions, approvers and steps.
-7. Edit the seven notification automations to your wording.
+7. Edit the eight notification automations to your wording.
 
 ## 🔧 Develop
 
@@ -496,6 +519,9 @@ What the integration tests walk:
 - `tests/change_it.rs`: the change board and a workspace upgraded from 0.3.
 - `tests/service_it.rs`: problems, major incidents, catalog tasks and classes.
 - `tests/assets_it.rs`: the connector with ERP and Assets.
+- `tests/contracts_it.rs`, `tests/reports_it.rs`: every action's contract and erasure; reports by what the caller reads.
+- `tests/discovery_it.rs`, `tests/major_it.rs`: discovery through the gate; a major incident's bridge, reminder and review.
+- `tests/release_it.rs`: releases that group changes.
 
 ## 📂 Project layout
 
@@ -508,7 +534,8 @@ src/
   desk.rs                     catalog requests, incidents, problems, major incidents
   changes.rs                  routes, risk score, calendar, freezes, review
   cmdb.rs                     classes, relations and the impact route
-  discovery.rs, assets.rs     the intake and the Assets link
+  discovery.rs, assets.rs     discovery sources, their operation and intake; the Assets link
+  releases.rs                 releases that group changes
   notes.rs, reports.rs, defaults.rs, automations.json
 ui/src/                       the desk, change, calendar, problems, major, catalog, items; locales ar and hi
 tests/                        integration tests against a real PostgreSQL
