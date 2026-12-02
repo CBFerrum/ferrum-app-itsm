@@ -385,7 +385,8 @@ async fn scenario() {
             n
         }
     };
-    assert_eq!(count("select count(*) from automation where tenant_id = $1 and name like 'IT Services:%'").await, 7);
+    // The seven notifications and, since 0.8, the major incident's update reminder.
+    assert_eq!(count("select count(*) from automation where tenant_id = $1 and name like 'IT Services:%'").await, 8);
     t.k.dispatch_outbox_once().await.ok();
     let inc = t
         .insert(
@@ -548,7 +549,8 @@ async fn scenario() {
     assert_eq!(sql("select count(*) from e_it_category where tenant_id = $1").await, 12);
     assert_eq!(sql("select count(*) from e_it_category c join e_it_category p on p.id = c.parent where c.tenant_id = $1 and c.category_name = 'VPN' and p.category_name = 'Network'").await, 1);
     assert_eq!(sql("select count(*) from logic_calendar where tenant_id = $1 and name = 'itsm_hours'").await, 1);
-    assert_eq!(sql("select count(*) from automation where tenant_id = $1 and name like 'IT Services:%'").await, 7);
+    // The seven notifications and, since 0.8, the major incident's update reminder.
+    assert_eq!(sql("select count(*) from automation where tenant_id = $1 and name like 'IT Services:%'").await, 8);
     // A row it deletes afterwards stays deleted, and a second upkeep changes nothing.
     sql("delete from e_priority_matrix where tenant_id = $1 and impact = 'Low' and urgency = 'Low' returning 1::bigint").await;
     ferrum_app_itsm::maintenance(&k, t.tenant).await.expect("upkeep again");

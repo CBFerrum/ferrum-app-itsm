@@ -23,6 +23,7 @@ mod defaults;
 mod desk;
 mod discovery;
 mod notes;
+mod releases;
 mod reports;
 
 use chrono::{DateTime, Utc};
@@ -49,6 +50,7 @@ pub fn packages() -> std::result::Result<Vec<ferrum_meta::Package>, ferrum_meta:
 pub fn register(hooks: &mut HookRegistry) {
     hooks
         .register("ConfigurationItem", Arc::new(cmdb::CiHook))
+        .register("DiscoverySource", Arc::new(discovery::SourceHook))
         .register("CatalogRequest", Arc::new(desk::RequestHook))
         .register("ServiceOffering", Arc::new(desk::OfferingHook))
         .register("RequestTask", Arc::new(desk::TaskHook))
@@ -56,7 +58,8 @@ pub fn register(hooks: &mut HookRegistry) {
         .register("Problem", Arc::new(desk::ProblemHook))
         .register("ItNote", Arc::new(notes::NoteHook))
         .register("ItChange", Arc::new(changes::ChangeHook))
-        .register("ChangeFreeze", Arc::new(changes::FreezeHook));
+        .register("ChangeFreeze", Arc::new(changes::FreezeHook))
+        .register("Release", Arc::new(releases::ReleaseHook));
     hooks.scoped(&[CONNECTOR_PACKAGE.to_string()], |h| {
         h.register("ConfigurationItem", Arc::new(assets::AssetLinkHook));
     });
@@ -91,8 +94,10 @@ pub async fn maintenance_at(k: &Kernel, tenant: Uuid, now: DateTime<Utc>) -> Res
     let upgraded = defaults::upgraded(k, &ctx).await?;
     defaults::ensure_defaults(k, &ctx).await?;
     defaults::ensure_board(k, &ctx, upgraded).await?;
+    defaults::ensure_update_due(k, &ctx).await?;
     let mut tx = k.db.tenant_tx(tenant).await?;
     defaults::ensure_calendar(&mut tx, tenant).await?;
+    discovery::ensure_sources(k, &ctx, &mut tx).await?;
     discovery::mark_missing(k, &ctx, &mut tx, now).await?;
     if connected {
         assets::refresh(k, &ctx, &mut tx).await?;

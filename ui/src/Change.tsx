@@ -515,6 +515,14 @@ function View({ row }: { row: Row }) {
                 <dt className="muted">{t("Item it changes")}</dt>
                 <dd>{row.ci ? <ItemLink id={text(row.ci)} /> : "—"}</dd>
               </div>
+              {row.release ? (
+                <div>
+                  <dt className="muted">{t("Release")}</dt>
+                  <dd>
+                    <Link to={`/e/Release/${text(row.release)}`}>{isolate(titleOf(row, "release") || text(row.release))}</Link>
+                  </dd>
+                </div>
+              ) : null}
               {also.length > 0 && (
                 <div>
                   <dt className="muted">{t("Also affects")}</dt>

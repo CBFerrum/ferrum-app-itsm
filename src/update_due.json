@@ -1,0 +1,16 @@
+{
+  "id": "ad7cd639-8118-4579-ac86-1b303d0d0b7f",
+  "name": "IT Services: major incident update due",
+  "entity": "Incident",
+  "event": "scheduled",
+  "is_active": true,
+  "schedule": {"relative": {"field": "next_update_by"}},
+  "condition": "doc.major_declared && doc.status != 'Resolved' && doc.status != 'Closed'",
+  "actions": [
+    {
+      "type": "notify",
+      "to": "field:major_manager",
+      "title": "'The next update on ' + doc.number + ' is due: ' + doc.title"
+    }
+  ]
+}

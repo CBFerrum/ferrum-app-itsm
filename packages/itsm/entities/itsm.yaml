@@ -79,6 +79,53 @@
   unique: [[discovered_by, discovery_key]]
   list: {columns: [ci_name, ci_type, status, environment, criticality, owner, missing_since], sort: ci_name asc}
 
+- name: DiscoverySource
+  label: Discovery Source
+  label_plural: Discovery Sources
+  kind: master
+  module: itsm
+  title_field: source_name
+  description: A scanner, an inventory or an agent that reports configuration items. Only a registered, active source is listened to; where two report one item, the one with the lower priority number keeps it.
+  fields:
+    - {name: source_name, type: data, required: true, unique: true, max_length: 60, in_list: true, label: Name, description: "What the tool calls itself in its reports: letters, digits, spaces, dots, dashes or underscores"}
+    - {name: active, type: check, default: true, in_list: true, in_filter: true, description: "Reports of a source switched off are refused"}
+    - {name: priority, type: int, default: 10, min: 1, max: 100, in_list: true, description: "Where two sources report one item, the lower number keeps it"}
+    - {name: missing_days, type: int, default: 7, min: 1, max: 365, label: Days Until Not Seen}
+    - {name: on_missing, type: select, options: [Flag, Retire], default: Flag, label: When Not Seen, description: "Flag: marked not seen and its owner told. Retire: its status becomes Retired as well"}
+  actions:
+    # Pressed by a tool's account or a Configuration Manager (the handler checks the role), never a button: a tool reads
+    # its source and does not write it, so it cannot change its own priority. It changes items, never the source.
+    - name: report_item
+      label: Report an Item
+      permission: read
+      hidden: true
+      condition: "doc.active"
+      condition_message: "This discovery source is switched off"
+      params:
+        - {name: key, type: data, label: Key, required: true, description: "What this source calls the item, 1 to 200 characters"}
+        - {name: name, type: data, label: Name, required: true, description: "1 to 140 characters"}
+        - {name: type, type: select, label: Type, options: [Business Service, Application, Server, Database, Network Device, Laptop, Other]}
+        - {name: serial_number, type: data, label: Serial Number}
+        - {name: location, type: data, label: Location}
+        - {name: environment, type: select, label: Environment, options: [Production, Staging, Test, Development]}
+        - {name: details, type: text, label: Details, description: "A JSON object of what the source knows: system, addresses, hardware"}
+        - {name: runs_on, type: data, label: Runs On, description: "The key of another item of this source"}
+        - {name: depends_on, type: data, label: Depends On, description: "The key of another item of this source"}
+        - {name: connects_to, type: data, label: Connects To, description: "The key of another item of this source"}
+      contract:
+        effect: transactional_action
+        retention_days: 7
+        returns:
+          type: object
+          properties:
+            entity: {type: string, const: ConfigurationItem}
+            id: {type: string, format: uuid, x-ferrum-link: ConfigurationItem}
+            number: {type: [string, "null"]}
+            created: {type: boolean}
+            relations: {type: object, description: "For each of runs_on, depends_on, connects_to given: linked, already, unknown (this source has not reported that key yet) or refused with why (it would loop)"}
+        completion: "The item is this source's, new or the one it was matched to, with what the source said of it and seen now; what people keep of it is untouched. Each relation named is added unless it is there, its other item is not known yet, or it would loop. Committed with this receipt"
+  list: {columns: [source_name, active, priority, missing_days, on_missing], sort: source_name asc}
+
 - name: OfferingQuestion
   label: Question
   kind: child
@@ -208,6 +255,7 @@
     - {name: comms_plan, type: text, no_copy: true, label: Communication Plan, description: "Who is told what, and how often, while it is major"}
     - {name: major_manager, type: email, no_copy: true, label: Major Incident Manager}
     - {name: next_update_by, type: datetime, no_copy: true, label: Next Update By}
+    - {name: bridge_url, type: data, max_length: 500, no_copy: true, label: Bridge, description: "Where the people working it meet: the address of a call or a channel"}
     - {name: status, type: select, options: [New, In Progress, On Hold, Awaiting Caller, Resolved, Closed], default: New, in_list: true, in_filter: true, description: "Awaiting Caller stops the response and resolution clocks"}
     - {name: assignment_group, type: link, to: ItGroup, in_list: true, in_filter: true}
     - {name: assigned_to, type: email, in_list: true, in_filter: true, label: Assignee, description: "One of the assignment group's members"}
@@ -222,6 +270,7 @@
     - {name: resolved_at, type: datetime, read_only: true, no_copy: true}
   rules:
     - {name: subcategory_of_category, check: "isEmpty(doc.subcategory) || (!isEmpty(doc.category) && links.subcategory.parent == doc.category)", field: subcategory, message: "must be a subcategory of the category"}
+    - {name: bridge_is_an_address, check: "isEmpty(doc.bridge_url) || doc.bridge_url.matches('^https://')", field: bridge_url, message: "is an https address"}
   actions:
     # Each changes the incident: the caller presses them through IT Self Service's rule, which names them (package.yaml);
     # the desk, who may change incidents, for a caller; anyone who only reads incidents may not (S9 K0-6).
@@ -254,16 +303,18 @@
         - {name: plan, type: text, label: Communication plan, required: true}
         - {name: manager, type: email, label: Major incident manager}
         - {name: next_update_by, type: datetime, label: Next update by}
+        - {name: bridge, type: data, label: Bridge (address of the call or channel)}
       effects:
         - {type: set_fields, values: {major_declared: "true", comms_plan: params.plan, major_manager: user.email}}
         - {type: set_fields, when: "has(params.manager) && !isEmpty(params.manager)", values: {major_manager: params.manager}}
+        - {type: set_fields, when: "has(params.bridge) && !isEmpty(params.bridge)", values: {bridge_url: params.bridge}}
         - {type: set_fields, when: "has(params.next_update_by)", values: {next_update_by: params.next_update_by}}
         - {type: message, template: itsm.major_declared, to: ["links:service.subscribers.subscriber"]}
       contract:
         effect: external_effect
         unknown_outcome: manual
         returns: {type: object, properties: {status: {type: string}}}
-        completion: "The incident is a declared major incident with its communication plan, manager and next update time, committed with this receipt; the declaration is queued to the subscribers of its business service, and its delivery is not confirmed"
+        completion: "The incident is a declared major incident with its communication plan, manager, next update time and its bridge, committed with this receipt; the declaration is queued to the subscribers of its business service, and its delivery is not confirmed"
     - name: major_update
       label: Send Update
       permission: write
@@ -296,11 +347,53 @@
         unknown_outcome: manual
         returns: {type: object, properties: {status: {type: string}}}
         completion: "The incident is Resolved with how it was resolved, committed with this receipt; the resolution is queued to the subscribers of its business service, and its delivery is not confirmed"
+    - name: open_review
+      label: Start the Review
+      permission: write
+      roles: [Service Desk, Change Manager]
+      condition: "doc.major_declared && (doc.status == 'Resolved' || doc.status == 'Closed')"
+      effects:
+        - {type: find, entity: MajorReview, by: {incident: doc.id}, create: {incident: doc.id, summary: doc.resolution, owner: doc.major_manager}}
+      contract:
+        effect: transactional_action
+        returns: {type: object, properties: {status: {type: string}}}
+        completion: "The incident has its one review (find it by its incident): made now with the resolution as its summary and the major incident manager as its owner, or the one it already had, untouched. Committed with this receipt"
   targets:
     - {name: respond, label: Response, calendar: itsm_hours, within: "isEmpty(doc.matrix) ? 'PT4H' : links.matrix.response_time", pause_when: "doc.status == 'Awaiting Caller'", met_when: "doc.status != 'New'", due_field: respond_by, state_field: respond_state}
     - {name: resolve, label: Resolution, calendar: itsm_hours, within: "isEmpty(doc.matrix) ? 'PT24H' : links.matrix.resolution_time", pause_when: "doc.status == 'Awaiting Caller'", met_when: "doc.status == 'Resolved' || doc.status == 'Closed'", due_field: resolve_by, state_field: resolve_state}
   numbering: {template: "INC-{YYYY}-{seq:5}"}
   list: {columns: [number, title, priority, status, assignment_group, assigned_to, resolve_by, resolve_state], sort: created_at desc}
+
+- name: ReviewAction
+  label: Action
+  kind: child
+  fields:
+    - {name: action, type: data, required: true, max_length: 300, in_list: true}
+    - {name: owner, type: email, in_list: true}
+    - {name: due_on, type: date, in_list: true}
+    - {name: done, type: check, in_list: true}
+
+- name: MajorReview
+  label: Post-Incident Review
+  label_plural: Post-Incident Reviews
+  kind: master
+  module: itsm
+  title_field: incident
+  description: What a major incident taught - what happened and when, its root cause, what went well, what to improve, and the actions that follow with who owns each. One for an incident.
+  fields:
+    - {name: incident, type: link, to: Incident, required: true, unique: true, in_list: true, in_filter: true}
+    - {name: status, type: select, options: [Draft, Published], default: Draft, in_list: true, in_filter: true}
+    - {name: owner, type: email, in_list: true}
+    - {name: summary, type: text}
+    - {name: timeline, type: text, description: "What happened and when, in order"}
+    - {name: root_cause, type: text}
+    - {name: went_well, type: text, label: What Went Well}
+    - {name: to_improve, type: text, label: What to Improve}
+    - {name: actions, type: table, of: ReviewAction}
+  rules:
+    - {name: published_says_why, check: "doc.status != 'Published' || !isEmpty(doc.root_cause)", field: root_cause, message: "a published review says the root cause"}
+  numbering: {template: "PIR-{YYYY}-{seq:5}"}
+  list: {columns: [number, incident, status, owner], sort: created_at desc}
 
 - name: Problem
   label: Problem
@@ -470,6 +563,7 @@
     - {name: affected, type: table, of: ChangeItem, label: Also Affects, description: "Other services and configuration items the change touches"}
     - {name: kind, type: select, options: [Standard, Normal, Emergency], default: Normal, required: true, in_list: true, in_filter: true, label: Class, description: "Follows the type's path: Pre-approved is Standard, Board is Normal, Emergency is Emergency. A change made without a type names one of these and takes the type of that name"}
     - {name: template, type: link, to: ChangeTemplate, label: Raised From Template}
+    - {name: release, type: link, to: Release, read_only: true, no_copy: true, in_filter: true, description: "The release it goes out with: set from the release, with Add a Change"}
     - {name: risk_answers, type: table, of: ChangeAnswer, label: Risk Questionnaire, description: "The answer to each question of the risk questionnaire; with any answered, risk and impact are worked out from them"}
     - {name: risk, type: select, options: [Low, Medium, High], default: Medium, in_list: true}
     - {name: risk_score, type: int, read_only: true, no_copy: true}
@@ -530,6 +624,72 @@
         completion: "The review's outcome, notes, reviewer and time are kept and the change is Closed, or Failed when the outcome is Failed, with an incident opened for a failed change when asked, committed with this receipt"
   numbering: {template: "CHG-{YYYY}-{seq:5}"}
   list: {columns: [number, title, ci, change_type, risk, planned_start, status], sort: planned_start desc}
+
+- name: Release
+  label: Release
+  label_plural: Releases
+  kind: master
+  module: itsm
+  title_field: release_name
+  description: Changes that go out together, with the plan to deploy them, the plan to take them back, and their window. It is deployed once every change in it is implemented.
+  fields:
+    - {name: release_name, type: data, required: true, in_list: true, label: Name}
+    - {name: status, type: select, options: [Planning, Scheduled, Deployed, Rolled Back, Cancelled], default: Planning, read_only: true, no_copy: true, in_list: true, in_filter: true}
+    - {name: owner, type: email, in_list: true}
+    - {name: planned_start, type: datetime, in_list: true}
+    - {name: planned_end, type: datetime}
+    - {name: release_plan, type: text, label: Deployment Plan}
+    - {name: rollback_plan, type: text}
+    - {name: release_notes, type: text}
+    - {name: deployed_at, type: datetime, read_only: true, no_copy: true}
+    - {name: rollback_reason, type: text, read_only: true, no_copy: true}
+  rules:
+    - {name: ends_after_start, check: "isEmpty(doc.planned_start) || isEmpty(doc.planned_end) || doc.planned_end >= doc.planned_start", field: planned_end, message: "is not before the start"}
+  actions:
+    - name: schedule_release
+      label: Schedule It
+      permission: write
+      roles: [Change Manager]
+      condition: "doc.status == 'Planning'"
+      refuse_if: [{when: "isEmpty(doc.planned_start) || isEmpty(doc.planned_end)", message: "a scheduled release has its window"}]
+      effects: [{type: set_fields, values: {status: "'Scheduled'"}}]
+      contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}}, completion: "The release is Scheduled for its window, committed with this receipt; changes may still join or leave it"}
+    - name: mark_deployed
+      label: It Is Deployed
+      permission: write
+      roles: [Change Manager]
+      condition: "doc.status == 'Scheduled'"
+      effects: [{type: set_fields, values: {status: "'Deployed'", deployed_at: "now"}}]
+      contract: {effect: transactional_action, compensate_with: roll_back, returns: {type: object, properties: {status: {type: string}}}, completion: "The release is Deployed with the moment it was, committed with this receipt; refused while a change in it is not implemented, or it has none. Its changes no longer leave it"}
+    - name: roll_back
+      label: Roll It Back
+      permission: write
+      roles: [Change Manager]
+      condition: "doc.status == 'Deployed'"
+      params: [{name: reason, type: text, label: Why, required: true}]
+      effects: [{type: set_fields, values: {status: "'Rolled Back'", rollback_reason: params.reason}}]
+      contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}}, completion: "The release is Rolled Back with why, committed with this receipt. Its changes are as they were: failing or reviewing each is the change's own step"}
+    - name: cancel_release
+      label: Cancel It
+      permission: write
+      roles: [Change Manager]
+      condition: "doc.status == 'Planning' || doc.status == 'Scheduled'"
+      effects: [{type: set_fields, values: {status: "'Cancelled'"}}]
+      contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}}, completion: "The release is Cancelled, committed with this receipt; its changes stay as they are and may join another release"}
+    - name: add_change
+      label: Add a Change
+      permission: write
+      condition: "doc.status == 'Planning' || doc.status == 'Scheduled'"
+      params: [{name: change, type: link, to: ItChange, label: Change, required: true}]
+      contract: {effect: transactional_action, compensate_with: remove_change, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in this release, and in no other, committed with this receipt; refused for a change that is closed, rejected or failed, or in another release not cancelled"}
+    - name: remove_change
+      label: Take a Change Out
+      permission: write
+      condition: "doc.status == 'Planning' || doc.status == 'Scheduled'"
+      params: [{name: change, type: link, to: ItChange, label: Change, required: true}]
+      contract: {effect: transactional_action, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in no release, committed with this receipt"}
+  numbering: {template: "REL-{YYYY}-{seq:5}"}
+  list: {columns: [number, release_name, status, planned_start, owner], sort: planned_start desc}
 
 - name: ChangeFreeze
   label: Change Freeze

@@ -359,6 +359,10 @@ impl DocHook for ChangeHook {
         if hc.ctx.is_system {
             return Ok(());
         }
+        // The release a change goes out with is the release's to set (Add a Change), never a person's write.
+        if old.map_or(id(doc, "release").is_some(), |o| id(o, "release") != id(doc, "release")) {
+            return Err(Error::field("release", "a change joins or leaves a release from the release"));
+        }
         if let Some(o) = old
             && !matches!(s(o, "status"), Some("Draft") | None)
             && ["ci", "kind", "change_type", "planned_start", "planned_end", "backout_plan"].iter().any(|k| s(o, k) != s(doc, k))
