@@ -350,14 +350,17 @@ async fn change_success(ctx: &Ctx, p: &Params<'_>, tx: &mut Tx) -> Result<Value>
 pub(crate) async fn change_calendar(ctx: &Ctx, p: &Params<'_>, tx: &mut Tx) -> Result<Value> {
     let span = span(ctx, p)?;
     need(ctx, "ItChange", &["planned_start", "planned_end", "status"])?;
+    // The release a change goes out with, by its number, to whoever may read releases.
+    let release = if readable_choice(ctx, "Release", "release_name").is_ok() { "coalesce(r.number, '')" } else { "''" };
     const MINE: &str = "(select x.item from e_it_change__affected x where x.tenant_id = a.tenant_id and x.parent_id = a.id)";
     let mut qb = scoped(
         ctx,
         "ItChange",
         &format!(
-            "to_char(a.planned_start at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' to ' || to_char(a.planned_end at time zone 'UTC', 'YYYY-MM-DD HH24:MI'),              a.number, a.title, coalesce(t.type_name, a.kind), a.status,              coalesce((select string_agg(i.ci_name, ', ' order by i.ci_name) from e_configuration_item i where i.tenant_id = a.tenant_id and (i.id = a.ci or i.id in {MINE})), ''),              coalesce((select string_agg(o.number, ', ' order by o.number) from e_it_change o where o.tenant_id = a.tenant_id and o.id <> a.id and o.status in ('Submitted', 'Approved')                and o.planned_start < a.planned_end and o.planned_end > a.planned_start and (o.ci = a.ci or o.ci in {MINE}                or exists (select 1 from e_it_change__affected y where y.tenant_id = o.tenant_id and y.parent_id = o.id and (y.item = a.ci or y.item in {MINE})))), ''),              coalesce((select string_agg(f.reason, ', ') from e_change_freeze f where f.tenant_id = a.tenant_id and f.starts_at < a.planned_end and f.ends_at > a.planned_start), '')"
+            "to_char(a.planned_start at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' to ' || to_char(a.planned_end at time zone 'UTC', 'YYYY-MM-DD HH24:MI'),              a.number, a.title, coalesce(t.type_name, a.kind), a.status, {release},              coalesce((select string_agg(i.ci_name, ', ' order by i.ci_name) from e_configuration_item i where i.tenant_id = a.tenant_id and (i.id = a.ci or i.id in {MINE})), ''),              coalesce((select string_agg(o.number, ', ' order by o.number) from e_it_change o where o.tenant_id = a.tenant_id and o.id <> a.id and o.status in ('Submitted', 'Approved')                and o.planned_start < a.planned_end and o.planned_end > a.planned_start and (o.ci = a.ci or o.ci in {MINE}                or exists (select 1 from e_it_change__affected y where y.tenant_id = o.tenant_id and y.parent_id = o.id and (y.item = a.ci or y.item in {MINE})))), ''),              coalesce((select string_agg(f.reason, ', ') from e_change_freeze f where f.tenant_id = a.tenant_id and f.starts_at < a.planned_end and f.ends_at > a.planned_start), '')"
         ),
-        "e_it_change a left join e_change_type t on t.tenant_id = a.tenant_id and t.id = a.change_type",
+        "e_it_change a left join e_change_type t on t.tenant_id = a.tenant_id and t.id = a.change_type \
+         left join e_release r on r.tenant_id = a.tenant_id and r.id = a.release",
     )?;
     qb.push(" and a.status in ('Submitted', 'Approved', 'Implemented') and a.planned_start < ")
         .push_bind(span.1)
@@ -370,6 +373,7 @@ pub(crate) async fn change_calendar(ctx: &Ctx, p: &Params<'_>, tx: &mut Tx) -> R
         ("title", "Title", "data"),
         ("type", "Type", "data"),
         ("status", "Status", "data"),
+        ("release", "Release", "data"),
         ("items", "Items and Services", "data"),
         ("collides", "Collides With", "data"),
         ("freeze", "In Freeze For", "data"),

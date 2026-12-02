@@ -23,6 +23,7 @@ mod defaults;
 mod desk;
 mod discovery;
 mod notes;
+mod releases;
 mod reports;
 
 use chrono::{DateTime, Utc};
@@ -57,7 +58,8 @@ pub fn register(hooks: &mut HookRegistry) {
         .register("Problem", Arc::new(desk::ProblemHook))
         .register("ItNote", Arc::new(notes::NoteHook))
         .register("ItChange", Arc::new(changes::ChangeHook))
-        .register("ChangeFreeze", Arc::new(changes::FreezeHook));
+        .register("ChangeFreeze", Arc::new(changes::FreezeHook))
+        .register("Release", Arc::new(releases::ReleaseHook));
     hooks.scoped(&[CONNECTOR_PACKAGE.to_string()], |h| {
         h.register("ConfigurationItem", Arc::new(assets::AssetLinkHook));
     });

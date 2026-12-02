@@ -174,3 +174,29 @@ describe("a change asked of the board", () => {
     expect(host.textContent).toContain("You don't have access");
   });
 });
+
+describe("a change in a release", () => {
+  const approved = { ...submitted, status: "Approved" };
+  const routes = (row: Record<string, unknown>): [string, string, unknown, number?][] => [
+    ["GET", "/api/v1/ItChange/ch1/approval", { ...asked, status: "approved" }],
+    ["GET", "/api/approvals", { to_decide: [], awaiting_others: [] }],
+    ["GET", "/api/v1/ItChange/ch1", row],
+    ...common,
+  ];
+
+  it("names its release as a link to the release", async () => {
+    fakeServer(routes({ ...approved, release: "rel1", _titles: { ...(approved as { _titles?: object })._titles, release: "November release" } }));
+    const host = await draw(<ChangeRoute />, "/change/:id", "/change/ch1");
+    await settle(300);
+    const link = [...host.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/e/Release/rel1");
+    expect(link?.textContent).toContain("November release");
+  });
+
+  it("says nothing of a release when it is in none", async () => {
+    fakeServer(routes(approved));
+    const host = await draw(<ChangeRoute />, "/change/:id", "/change/ch1");
+    await settle(300);
+    expect(host.textContent).toContain("Item it changes");
+    expect(host.textContent).not.toContain("Release");
+  });
+});
