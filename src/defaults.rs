@@ -143,3 +143,30 @@ pub(crate) async fn ensure_board(k: &Kernel, ctx: &Ctx, upgraded: bool) -> Resul
     tx.commit().await?;
     Ok(())
 }
+
+/// The reminder for a major incident's next update, as shipped (release 0.8): an automation like any other.
+const UPDATE_DUE: &str = include_str!("update_due.json");
+
+/// Makes the reminder once for the workspace (the settings record notes it), as the system: its manager is told when a
+/// declared major incident's next update falls due. A workspace that edits, switches off or deletes it keeps its choice.
+/// A failed save leaves the note unwritten, so the next upkeep tries again.
+pub(crate) async fn ensure_update_due(k: &Kernel, ctx: &Ctx) -> Result<()> {
+    let system = sys(ctx);
+    let mut tx = k.db.tenant_tx(ctx.tenant).await?;
+    let settings = k.find_tx(&system, &mut tx, "ItsmSettings", &[], None, 1).await?;
+    tx.commit().await?;
+    if settings.first().and_then(|s| s.get("update_due_made")).and_then(Value::as_bool) == Some(true) {
+        return Ok(());
+    }
+    let a: Value = serde_json::from_str(UPDATE_DUE).map_err(|e| ferrum_kernel::Error::internal(format!("update_due.json: {e}")))?;
+    ferrum_kernel::automation::save(k, &system, &obj(a)).await?;
+    let mut tx = k.db.tenant_tx(ctx.tenant).await?;
+    match settings.first().and_then(|s| s.get("id")).and_then(Value::as_str).and_then(|i| i.parse().ok()) {
+        Some(id) => k.set_values_tx(&system, &mut tx, "ItsmSettings", id, obj(json!({"update_due_made": true}))).await?,
+        None => {
+            k.insert_tx(&system, &mut tx, "ItsmSettings", obj(json!({"update_due_made": true}))).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(())
+}

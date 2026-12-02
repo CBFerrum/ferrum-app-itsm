@@ -1,10 +1,11 @@
 // A major incident: declare it with a communication plan, send updates, end it. Before each message goes, the screen shows who will
 // be told (the subscribers of the incident's business service) and how the message reads; a message that would reach no one is
-// said so. The updates already sent are the comments the caller sees on the incident.
+// said so. The updates already sent are the comments the caller sees on the incident. Its bridge (where the people working it
+// meet) is shown as a link to an https address; resolved, it starts its post-incident review, one per incident.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { isolate, t } from "@ferrum/client";
 import { Alert, Badge, Button, FormSkeleton, PageHead, PageSplit, PageStack, StatusBadge, toast } from "@ferrum/kit";
 import { useMe } from "@ferrum/records";
@@ -57,6 +58,21 @@ export function MajorRoute() {
   const rights = useRights("Incident");
   const write = !!rights && rights.write !== "none";
   const [ask, setAsk] = useState<Kind | null>(null);
+  const [starting, setStarting] = useState(false);
+  const navigate = useNavigate();
+  /** Starts the review (or finds the one there is) and opens it. */
+  const review = async () => {
+    setStarting(true);
+    try {
+      await run("Incident", id, "open_review");
+      const [r] = await rows("MajorReview", [["incident", "=", id]]);
+      if (r) navigate(`/e/MajorReview/${r.id}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t("The review could not be started."), "error");
+    } finally {
+      setStarting(false);
+    }
+  };
   const q = useQuery({
     queryKey: ["itsm", "major", id],
     queryFn: async () => {
@@ -79,7 +95,18 @@ export function MajorRoute() {
           const plan: Param = { name: "plan", label: t("Communication plan"), kind: "text", required: true, hint: t("Who is told what, and how often, while it is major.") };
           const next: Param = { name: "next_update_by", label: t("Next update by"), kind: "moment" };
           const forms: Record<Kind, { title: string; params: Param[]; confirm: string; action: string; danger?: boolean }> = {
-            declared: { title: t("Declare a major incident"), params: [plan, { name: "manager", label: t("Major incident manager"), kind: "email", hint: me.data ? t("Left empty it is you: {who}", { who: me.data.user.email }) : undefined }, next], confirm: t("Declare it"), action: "declare_major", danger: true },
+            declared: {
+              title: t("Declare a major incident"),
+              params: [
+                plan,
+                { name: "manager", label: t("Major incident manager"), kind: "email", hint: me.data ? t("Left empty it is you: {who}", { who: me.data.user.email }) : undefined },
+                next,
+                { name: "bridge", label: t("Bridge (address of the call or channel)"), kind: "line", hint: t("An https address") },
+              ],
+              confirm: t("Declare it"),
+              action: "declare_major",
+              danger: true,
+            },
             update: { title: t("Send an update"), params: [{ name: "update", label: t("Update"), kind: "text", required: true }, next], confirm: t("Send the update"), action: "major_update" },
             resolved: { title: t("Resolve the major incident"), params: [{ name: "resolution", label: t("How it was resolved"), kind: "text", required: true }], confirm: t("Resolve it"), action: "end_major" },
           };
@@ -95,7 +122,11 @@ export function MajorRoute() {
                   </>
                 }
                 actions={
-                  write && open ? (
+                  write && !open && declared ? (
+                    <Button variant="primary" onClick={() => void review()} disabled={starting} aria-busy={starting}>
+                      {t("Start the review")}
+                    </Button>
+                  ) : write && open ? (
                     declared ? (
                       <>
                         <Button variant="primary" onClick={() => setAsk("update")}>
@@ -111,6 +142,14 @@ export function MajorRoute() {
                   ) : undefined
                 }
               />
+              {text(incident.bridge_url).startsWith("https://") && (
+                <p>
+                  <strong>{t("Bridge")}</strong>{" "}
+                  <a href={text(incident.bridge_url)} target="_blank" rel="noopener noreferrer">
+                    {isolate(text(incident.bridge_url))}
+                  </a>
+                </p>
+              )}
               {declared && open && updateOverdue(incident, now) && <Alert tone="error">{t("The next update was due {due}.", { due: when(incident.next_update_by) })}</Alert>}
               {!open && <Alert tone="info">{t("This incident is resolved: nothing more is sent.")}</Alert>}
               <PageSplit

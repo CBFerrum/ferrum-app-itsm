@@ -270,6 +270,7 @@
   rules:
     - {name: subcategory_of_category, check: "isEmpty(doc.subcategory) || (!isEmpty(doc.category) && links.subcategory.parent == doc.category)", field: subcategory, message: "must be a subcategory of the category"}
   actions:
+    - {name: bridge_is_an_address, check: "isEmpty(doc.bridge_url) || doc.bridge_url.matches('^https://')", field: bridge_url, message: "is an https address"}
     # Each changes the incident: the caller presses them through IT Self Service's rule, which names them (package.yaml);
     # the desk, who may change incidents, for a caller; anyone who only reads incidents may not (S9 K0-6).
     - name: confirm_resolution
@@ -302,15 +303,17 @@
         - {name: manager, type: email, label: Major incident manager}
         - {name: next_update_by, type: datetime, label: Next update by}
       effects:
+        - {name: bridge, type: data, label: Bridge (address of the call or channel)}
         - {type: set_fields, values: {major_declared: "true", comms_plan: params.plan, major_manager: user.email}}
         - {type: set_fields, when: "has(params.manager) && !isEmpty(params.manager)", values: {major_manager: params.manager}}
         - {type: set_fields, when: "has(params.next_update_by)", values: {next_update_by: params.next_update_by}}
+        - {type: set_fields, when: "has(params.bridge) && !isEmpty(params.bridge)", values: {bridge_url: params.bridge}}
         - {type: message, template: itsm.major_declared, to: ["links:service.subscribers.subscriber"]}
       contract:
         effect: external_effect
         unknown_outcome: manual
         returns: {type: object, properties: {status: {type: string}}}
-        completion: "The incident is a declared major incident with its communication plan, manager and next update time, committed with this receipt; the declaration is queued to the subscribers of its business service, and its delivery is not confirmed"
+        completion: "The incident is a declared major incident with its communication plan, manager, next update time and its bridge, committed with this receipt; the declaration is queued to the subscribers of its business service, and its delivery is not confirmed"
     - name: major_update
       label: Send Update
       permission: write
@@ -344,12 +347,54 @@
         returns: {type: object, properties: {status: {type: string}}}
         completion: "The incident is Resolved with how it was resolved, committed with this receipt; the resolution is queued to the subscribers of its business service, and its delivery is not confirmed"
   targets:
+    - name: open_review
+      label: Start the Review
+      permission: write
+      roles: [Service Desk, Change Manager]
+      condition: "doc.major_declared && (doc.status == 'Resolved' || doc.status == 'Closed')"
+      effects:
+        - {type: find, entity: MajorReview, by: {incident: doc.id}, create: {incident: doc.id, summary: doc.resolution, owner: doc.major_manager}}
+      contract:
+        effect: transactional_action
+        returns: {type: object, properties: {status: {type: string}}}
+        completion: "The incident has its one review (find it by its incident): made now with the resolution as its summary and the major incident manager as its owner, or the one it already had, untouched. Committed with this receipt"
     - {name: respond, label: Response, calendar: itsm_hours, within: "isEmpty(doc.matrix) ? 'PT4H' : links.matrix.response_time", pause_when: "doc.status == 'Awaiting Caller'", met_when: "doc.status != 'New'", due_field: respond_by, state_field: respond_state}
     - {name: resolve, label: Resolution, calendar: itsm_hours, within: "isEmpty(doc.matrix) ? 'PT24H' : links.matrix.resolution_time", pause_when: "doc.status == 'Awaiting Caller'", met_when: "doc.status == 'Resolved' || doc.status == 'Closed'", due_field: resolve_by, state_field: resolve_state}
   numbering: {template: "INC-{YYYY}-{seq:5}"}
   list: {columns: [number, title, priority, status, assignment_group, assigned_to, resolve_by, resolve_state], sort: created_at desc}
 
 - name: Problem
+- name: ReviewAction
+  label: Action
+  kind: child
+  fields:
+    - {name: action, type: data, required: true, max_length: 300, in_list: true}
+    - {name: owner, type: email, in_list: true}
+    - {name: due_on, type: date, in_list: true}
+    - {name: done, type: check, in_list: true}
+
+- name: MajorReview
+  label: Post-Incident Review
+  label_plural: Post-Incident Reviews
+  kind: master
+  module: itsm
+  title_field: incident
+  description: What a major incident taught - what happened and when, its root cause, what went well, what to improve, and the actions that follow with who owns each. One for an incident.
+  fields:
+    - {name: incident, type: link, to: Incident, required: true, unique: true, in_list: true, in_filter: true}
+    - {name: status, type: select, options: [Draft, Published], default: Draft, in_list: true, in_filter: true}
+    - {name: owner, type: email, in_list: true}
+    - {name: summary, type: text}
+    - {name: timeline, type: text, description: "What happened and when, in order"}
+    - {name: root_cause, type: text}
+    - {name: went_well, type: text, label: What Went Well}
+    - {name: to_improve, type: text, label: What to Improve}
+    - {name: actions, type: table, of: ReviewAction}
+  rules:
+    - {name: published_says_why, check: "doc.status != 'Published' || !isEmpty(doc.root_cause)", field: root_cause, message: "a published review says the root cause"}
+  numbering: {template: "PIR-{YYYY}-{seq:5}"}
+  list: {columns: [number, incident, status, owner], sort: created_at desc}
+
   label: Problem
   label_plural: Problems
   kind: master
@@ -518,6 +563,7 @@
     - {name: kind, type: select, options: [Standard, Normal, Emergency], default: Normal, required: true, in_list: true, in_filter: true, label: Class, description: "Follows the type's path: Pre-approved is Standard, Board is Normal, Emergency is Emergency. A change made without a type names one of these and takes the type of that name"}
     - {name: template, type: link, to: ChangeTemplate, label: Raised From Template}
     - {name: risk_answers, type: table, of: ChangeAnswer, label: Risk Questionnaire, description: "The answer to each question of the risk questionnaire; with any answered, risk and impact are worked out from them"}
+    - {name: release, type: link, to: Release, read_only: true, no_copy: true, in_filter: true, description: "The release it goes out with: set from the release, with Add a Change"}
     - {name: risk, type: select, options: [Low, Medium, High], default: Medium, in_list: true}
     - {name: risk_score, type: int, read_only: true, no_copy: true}
     - {name: impact_score, type: int, read_only: true, no_copy: true}

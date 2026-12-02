@@ -9,7 +9,7 @@ modules:
     label: IT Services
     icon: headset
     order: 57
-    items: [Incident, CatalogRequest, Problem, ItChange, ChangeType, ChangeTemplate, RiskQuestion, ConfigurationItem, DiscoverySource, CiClass, RelationType, ServiceOffering, KnownError, RequestTask, ChangeFreeze, ItGroup, ItCategory, PriorityMatrix, ItNote, ItsmSettings, report:itsm_open_incidents, report:itsm_target_compliance, report:itsm_time_to_resolve, report:itsm_requests_by_item, report:itsm_change_success, report:itsm_change_calendar]
+    items: [Incident, CatalogRequest, Problem, MajorReview, ItChange, ChangeType, ChangeTemplate, RiskQuestion, ConfigurationItem, DiscoverySource, CiClass, RelationType, ServiceOffering, KnownError, RequestTask, ChangeFreeze, ItGroup, ItCategory, PriorityMatrix, ItNote, ItsmSettings, report:itsm_open_incidents, report:itsm_target_compliance, report:itsm_time_to_resolve, report:itsm_requests_by_item, report:itsm_change_success, report:itsm_change_calendar]
 
 roles:
   - name: Service Desk
@@ -19,6 +19,7 @@ roles:
       - {entity: CatalogRequest, read: true, write: true, create: true}
       - {entity: RequestTask, read: true, write: true, create: true}
       - {entity: Problem, read: true, write: true, create: true}
+      - {entity: MajorReview, read: true, write: true, create: true}
       - {entity: KnownError, read: true, write: true, create: true}
       - {entity: ItChange, read: true, write: true, create: true}
       - {entity: ConfigurationItem, read: true}
@@ -50,6 +51,7 @@ roles:
       - {entity: ServiceOffering, read: true}
       - {entity: Incident, read: true}
       - {entity: Problem, read: true}
+      - {entity: MajorReview, read: true, write: true, create: true}
       - {entity: ItNote, read: true, write: true, create: true}
       - {entity: ItGroup, read: true}
       - {entity: ItCategory, read: true}
@@ -64,6 +66,7 @@ roles:
       - {entity: RelationType, read: true, write: true, create: true}
       - {entity: ServiceOffering, read: true, write: true, create: true}
       - {entity: Incident, read: true}
+      - {entity: MajorReview, read: true}
       - {entity: ItChange, read: true}
       - {entity: ChangeType, read: true}
       - {entity: ItGroup, read: true, write: true, create: true}

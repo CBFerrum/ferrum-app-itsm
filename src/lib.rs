@@ -92,6 +92,7 @@ pub async fn maintenance_at(k: &Kernel, tenant: Uuid, now: DateTime<Utc>) -> Res
     let upgraded = defaults::upgraded(k, &ctx).await?;
     defaults::ensure_defaults(k, &ctx).await?;
     defaults::ensure_board(k, &ctx, upgraded).await?;
+    defaults::ensure_update_due(k, &ctx).await?;
     let mut tx = k.db.tenant_tx(tenant).await?;
     defaults::ensure_calendar(&mut tx, tenant).await?;
     discovery::ensure_sources(k, &ctx, &mut tx).await?;
