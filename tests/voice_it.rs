@@ -150,7 +150,9 @@ async fn scenario() {
     // The assets connector needs Assets, which this suite does not install.
     packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE));
     packages.extend(ferrum_app_telecom::packages().expect("telecom packages"));
+    let names: Vec<String> = packages.iter().map(|p| p.name().to_string()).collect();
     let catalog = Catalog::from_packages(packages).expect("catalog");
+    assert!(catalog.package(ferrum_app_itsm::VOICE_PACKAGE).is_some(), "the connector's package is in the catalog: {names:?}");
     let mut hooks = HookRegistry::default();
     ferrum_domain::register(&mut hooks);
     // IT Services' own packages, as the server says an app owns them: its call through `uses` is granted by them.
@@ -162,6 +164,7 @@ async fn scenario() {
     hooks.own("telecom", &telecom_packages);
     let k = Kernel::boot(db, catalog, hooks, KernelSettings::default(), None).await.expect("boot");
     ferrum_domain::maintenance(&k).await.expect("partitions");
+    assert!(k.registry.catalog().package(ferrum_app_itsm::VOICE_PACKAGE).is_some(), "the booted kernel's catalog has it too");
     let tenant = k
         .create_tenant(NewTenant {
             slug: "itvoice".into(),

@@ -136,6 +136,7 @@ async fn scenario() {
     it_deploys_only_when_its_changes_are_implemented(&t, &desk, &mgr).await;
     the_release_field_is_set_only_from_the_release(&t, &desk, &mgr).await;
     the_service_desk_reads_and_does_not_move_a_release(&t, &desk, &mgr).await;
+    a_clerk_who_writes_releases_does_not_move_them(&t, &mgr).await;
     a_change_the_caller_cannot_read_is_not_found(&t, &desk, &mgr).await;
 }
 
@@ -282,6 +283,23 @@ async fn the_service_desk_reads_and_does_not_move_a_release(t: &T, desk: &Ctx, m
     let out = t.act(desk, "Release", r, "schedule_release", Value::Null).await;
     assert!(matches!(out, Err(Error::Forbidden(_))), "{out:?}");
     assert_eq!(t.get("Release", r).await["status"], "Planning");
+}
+
+/// The moves are the Change Manager's: a role that may write releases (the clerk) adds changes and moves none.
+async fn a_clerk_who_writes_releases_does_not_move_a_release(t: &T, mgr: &Ctx) {
+    let clerk = t.user("clerk2@acme.test", &["Release Clerk"]).await;
+    let r = t.release(mgr, "Clerk's", true).await;
+    for action in ["schedule_release", "cancel_release"] {
+        let out = t.act(&clerk, "Release", r, action, Value::Null).await;
+        assert!(matches!(out, Err(Error::Forbidden(_))), "{action}: {out:?}");
+    }
+    assert_eq!(t.get("Release", r).await["status"], "Planning");
+    t.act(mgr, "Release", r, "schedule_release", Value::Null).await.expect("the manager schedules it");
+    for (action, params) in [("mark_deployed", Value::Null), ("roll_back", json!({"reason": "no"}))] {
+        let out = t.act(&clerk, "Release", r, action, params).await;
+        assert!(matches!(out, Err(Error::Forbidden(_))), "{action}: {out:?}");
+    }
+    assert_eq!(t.get("Release", r).await["status"], "Scheduled");
 }
 
 async fn a_change_the_caller_cannot_read_is_not_found(t: &T, desk: &Ctx, mgr: &Ctx) {

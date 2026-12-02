@@ -134,6 +134,7 @@ async fn scenario() {
     a_report_sent_again_under_its_key_changes_nothing(&t, &agent).await;
     two_reports_of_one_new_item_at_once_make_one(&t, &agent).await;
     a_requester_cannot_report(&t).await;
+    a_role_that_only_reads_sources_cannot_report(&t).await;
     an_agent_cannot_change_a_source(&t, &agent).await;
     an_old_workspace_gets_its_sources(&t, &agent).await;
     a_source_that_retires_retires(&t, &agent).await;
@@ -275,6 +276,18 @@ async fn a_requester_cannot_report(t: &T) {
     let r = t.k.invoke(&asker, Invocation::new(OP, json!({"id": src, "params": {"key": "q-2", "name": "asked-two"}})).key("q2")).await;
     assert!(r.is_err(), "{r:?}");
     assert!(t.item("asked-one").await.is_none() && t.item("asked-two").await.is_none());
+}
+
+/// The handler's own role check, which the gate's right to read a source does not give: a workspace's role that may read sources
+/// (an auditor's) reads them and reports nothing.
+async fn a_role_that_only_reads_sources_cannot_report(t: &T) {
+    let read = ferrum_meta::PermissionDef { entity: "DiscoverySource".into(), read: true, ..Default::default() };
+    t.k.set_role_permission(&t.admin, "Source Auditor", &read).await.expect("a role that reads sources");
+    let auditor = t.user("auditor@acme.test", &["Source Auditor"]).await;
+    let src = t.k.list(&auditor, "DiscoverySource", &Default::default()).await.expect("it reads them").rows[0]["id"].clone();
+    let r = t.k.invoke(&auditor, Invocation::new(OP, json!({"id": src, "params": {"key": "au-1", "name": "audited-one"}})).key("au1")).await;
+    assert!(matches!(&r, Err(Error::Forbidden(_))), "{r:?}");
+    assert!(t.item("audited-one").await.is_none());
 }
 
 async fn an_agent_cannot_change_a_source(t: &T, agent: &Ctx) {
