@@ -9,6 +9,27 @@ import { vi } from "vitest";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// Node 24's Request refuses an AbortSignal that is not its own, and under jsdom the global AbortController is jsdom's, so
+// react-router's data routers (createMemoryRouter, routes.test) failed to start. Such a request keeps everything but that
+// signal (the same shim as Ferrum-Frontend's src/test/setup.ts).
+const NodeRequest = globalThis.Request;
+if (typeof window !== "undefined" && typeof NodeRequest === "function") {
+  const refusesSignal = (init?: RequestInit) => {
+    if (!init?.signal) return false;
+    try {
+      new NodeRequest("http://x/", { signal: init.signal });
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  globalThis.Request = class extends NodeRequest {
+    constructor(input: RequestInfo | URL, init?: RequestInit) {
+      super(input, refusesSignal(init) ? { ...init, signal: undefined } : init);
+    }
+  };
+}
+
 export type Answer = unknown | ((url: URL, body: unknown) => unknown);
 export interface Fake {
   /** `[method, path prefix, answer, status]`: the first that fits answers; an answer may be a function of the request. */
