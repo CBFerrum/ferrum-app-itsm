@@ -42,7 +42,7 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 | | |
 |---|---|
-| **Version** | 0.13.1 (platform `>=0.4.0, <0.5`) |
+| **Version** | 0.13.2 (platform `>=0.4.0, <0.5`) |
 | **Kind** | Own interface at `/itsm/` (the desk, change flow and calendar, problems, major incidents, catalog, configuration items), plus generic records screens; a portal for employees |
 | **What it adds** | 34 entities (23 main, 11 child tables), 6 roles, 6 reports, 3 message templates, 8 notification automations, 1 approval policy per change and request, 1 menu module |
 | **Dashboards** | ITSM service (with Studio): open incidents, resolution targets missed, major incidents open, open incidents by priority, incidents opened by week, changes by state, requests by category; filtered by group, shared with the Service Desk and Change Managers, shown on the desk |
@@ -188,6 +188,14 @@ sender}}`. The same mail arriving twice opens one incident; the route runs with 
   a workspace edits for another monitor) opens one incident titled by the alert's name, with its summary, High impact and
   urgency, its priority from the matrix. The same alert again opens no second incident; an alert without a name opens
   nothing; a wrong token is refused. A resolved alert changes nothing: people resolve incidents.
+
+### 💬 Chat
+
+- **A major incident is posted to the team's chat**, once, when it becomes major: its number, priority and title, and a
+  link to open it. IT Services Settings name the chat connection (`chat_slack` or `chat_teams`, Comms' descriptions taken
+  up under Administration, Connections), the Slack channel's id, and the workspace's https address the link starts with.
+  Two automations ship (one per connection, made once; a workspace edits or switches them off under Automations). Empty
+  settings post nothing.
 
 ### 🚨 Incidents
 
@@ -396,6 +404,7 @@ Reports: six, listed under Features. Print formats: none ship. Messages: three m
 | **Forms** (`itsm-forms`) | A resolved incident's caller is asked by a CSAT survey; the score is kept on the incident | Forms installed; a published survey named in the settings |
 | **Paging** | Page the Group: every member of the assignment group in the app, as a push by default, and by text where they have a number on the roster; once when an incident becomes major | Platform messages; a text channel for texts |
 | **Email intake** | A Comms Manager's inbound route turns a mail (or a text) to an address into an incident | Comms 0.14 installed |
+| **Chat** | A major incident is posted once to a Slack or Teams channel with a link to open it | Comms' connection `chat_slack` or `chat_teams` taken up; the settings name it and the workspace's https address |
 | **Platform calendars and service targets** | `itsm_hours` and the targets of incidents, requests and tasks | Platform |
 | **Platform approvals** | Change board and request approver groups, reminders and escalation | Platform |
 | **Notifications and automations** | Eight shipped automations, editable | Platform; mail for email |
@@ -432,7 +441,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 | Monitoring alerts open incidents | ✅ | ✅ | ✅ | ✅ | 🟡 | ❌ |
 | Customer satisfaction survey | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Virtual agent and AI summaries | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Chat-ops in Slack or Teams | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Chat-ops in Slack or Teams | 🟡¹⁰ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Native mobile app | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Reports and dashboards | ✅³ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Custom fields and workflows without code | 🟡⁴ | ✅ | ✅ | ✅ | ✅ | 🟡 |
@@ -450,6 +459,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 ⁷ Releases group, schedule, deploy and roll back changes; builds and environments are not tracked.
 ⁸ Any incident's group can be paged in the app (a push) and by text. With Telecom installed, an assignment group's roster is called in order, one phone call at a time, until someone presses 1; there are no schedules by day or week yet.
 ⁹ A mail or a text to an address of the workspace opens an incident through a Comms inbound route (Comms 0.14); there is no intake screen of IT Services' own.
+¹⁰ A major incident is posted to a Slack or Teams channel with a link to open it (Comms' chat connections); taking it from the chat waits on the platform's answers from chat.
 
 ### 🏆 Where IT Services stands out
 

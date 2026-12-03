@@ -71,17 +71,30 @@ fn a_major_incident_s_bridge_reminder_and_review() {
     rt.block_on(async { tokio::spawn(scenario()).await.unwrap() });
 }
 
+/// What opens the tests' vault: the database password of `url`, with Argon2id kept cheap for tests.
+fn opener(url: &str) -> ferrum_kernel::vault::Opener {
+    ferrum_kernel::vault::Opener {
+        database_url: url.to_string(),
+        file: "/nonexistent/root.key".into(),
+        kdf: ferrum_kernel::vault::Kdf { m_kib: 64, t: 1, p: 1 },
+        ..Default::default()
+    }
+}
+
 async fn scenario() {
     let url = std::env::var("FERRUM_ITSM_TEST_DATABASE_URL").unwrap_or_else(|_| "postgres://ferrum:ferrum@localhost:5432/ferrum_itsm_test".into());
-    let db = Db::connect(DbConfig { url, max_connections: 16, ..Default::default() }).await.expect("connect");
-    sqlx::raw_sql("drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
+    let db = Db::connect(DbConfig { url: url.clone(), max_connections: 16, ..Default::default() }).await.expect("connect");
+    sqlx::raw_sql("drop schema if exists vault cascade; drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
+    ferrum_kernel::vault::open(&db, opener(&url), false).await.expect("the vault");
     let mut packages = ferrum_domain::packages().expect("platform packages");
     packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() == "itsm"));
     let catalog = Catalog::from_packages(packages).expect("catalog");
     let mut hooks = HookRegistry::default();
     ferrum_domain::register(&mut hooks);
     hooks.app("itsm", &[], ferrum_app_itsm::register);
-    let k = Kernel::boot(db, catalog, hooks, KernelSettings::default(), None).await.expect("boot");
+    // The chat test's stand-in service listens on this machine.
+    let settings = KernelSettings { webhooks_allow_private: true, ..Default::default() };
+    let k = Kernel::boot(db, catalog, hooks, settings, None).await.expect("boot");
     ferrum_domain::maintenance(&k).await.expect("partitions");
     let tenant = k
         .create_tenant(NewTenant {
@@ -110,6 +123,137 @@ async fn scenario() {
     the_reminder_is_made_once(&t).await;
     the_reminder_tells_the_manager_when_due(&t, &desk).await;
     a_deleted_reminder_stays_deleted(&t).await;
+
+    // A major incident posted to the team's chat (S14-8b).
+    let chat = StandIn::start();
+    take_up_teams(&t, &chat).await;
+    a_major_incident_is_posted_to_chat_once(&t, &desk, &chat).await;
+    no_chat_connection_posts_nothing(&t, &desk, &chat).await;
+}
+
+/// A chat service standing in for Teams: it takes each POST and keeps its body, answering 200.
+struct StandIn {
+    port: u16,
+    posts: Arc<std::sync::Mutex<Vec<Value>>>,
+}
+
+impl StandIn {
+    fn start() -> StandIn {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        let port = listener.local_addr().unwrap().port();
+        let posts = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let kept = posts.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { continue };
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                // The head, then as much body as it says.
+                let (head_end, length) = loop {
+                    let n = s.read(&mut chunk).unwrap_or(0);
+                    if n == 0 {
+                        break (buf.len(), 0);
+                    }
+                    buf.extend_from_slice(&chunk[..n]);
+                    if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&buf[..i]).to_lowercase();
+                        let length = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+                        break (i + 4, length);
+                    }
+                };
+                while buf.len() < head_end + length {
+                    let n = s.read(&mut chunk).unwrap_or(0);
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&chunk[..n]);
+                }
+                let body = &buf[head_end.min(buf.len())..];
+                kept.lock().unwrap().push(serde_json::from_slice(body).unwrap_or_else(|_| json!(String::from_utf8_lossy(body))));
+                let _ = s.write_all(b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 11\r\nconnection: close\r\n\r\n{\"ok\":true}");
+            }
+        });
+        StandIn { port, posts }
+    }
+
+    fn posts(&self) -> Vec<Value> {
+        self.posts.lock().unwrap().clone()
+    }
+}
+
+/// A connection named `chat_teams`, as Comms' description has it (one operation `post` with `text`, `open_url`,
+/// `open_label`), pointed at the stand-in.
+async fn take_up_teams(t: &T, chat: &StandIn) {
+    let body = r#"{"text": {{ inputs.text | json }}, "open_url": {{ inputs.open_url | json }}, "open_label": {{ inputs.open_label | json }}}"#;
+    let description = json!({"apps": ["itsm"], "base": format!("http://127.0.0.1:{}", chat.port),
+        "operations": {"post": {"method": "POST", "path": "/teams", "inputs": ["text", "open_url", "open_label"], "body": body}}});
+    let input: ferrum_kernel::connections::ConnectionInput =
+        serde_json::from_value(json!({"name": "chat_teams", "label": "Teams", "description": description, "enabled": true})).unwrap();
+    t.k.save_connection_def(&t.admin, None, &input).await.expect("the chat connection");
+}
+
+impl T {
+    /// Hands the events out and runs the jobs due, until nothing more happens.
+    async fn settle(&self) {
+        for _ in 0..10 {
+            let mut ran = 0;
+            while let Ok(n) = self.k.dispatch_outbox_once().await {
+                if n == 0 {
+                    break;
+                }
+                ran += n;
+            }
+            while let Ok(n) = self.k.run_jobs_once(4).await {
+                if n == 0 {
+                    break;
+                }
+                ran += n;
+            }
+            if ran == 0 {
+                return;
+            }
+        }
+    }
+
+    async fn settings(&self, values: Value) {
+        let found = self.k.list(&self.admin, "ItsmSettings", &ListQuery::default()).await.unwrap().rows;
+        self.k.update(&self.admin, "ItsmSettings", uid(&found[0]["id"]), obj(values), None).await.expect("settings");
+    }
+}
+
+async fn a_major_incident_is_posted_to_chat_once(t: &T, desk: &Ctx, chat: &StandIn) {
+    let refused = t.k.list(&t.admin, "ItsmSettings", &ListQuery::default()).await.unwrap().rows;
+    let r =
+        t.k.update(&t.admin, "ItsmSettings", uid(&refused[0]["id"]), obj(json!({"chat_connection": "chat_teams", "open_base": "http://it.acme.test"})), None)
+            .await;
+    assert!(format!("{r:?}").contains("https address"), "a link to the incident needs the workspace's https address: {r:?}");
+    t.settings(json!({"chat_connection": "chat_teams", "open_base": "https://it.acme.test"})).await;
+    ferrum_app_itsm::maintenance_at(&t.k, t.tenant, Utc::now()).await.expect("upkeep makes the chat automations");
+    t.settle().await;
+    let before = chat.posts().len();
+    let inc = t.incident(desk, "Checkout down").await;
+    declare(t, desk, inc, json!({"plan": "Every half hour"})).await.expect("declared");
+    t.settle().await;
+    let number = t.get("Incident", inc).await["number"].as_str().unwrap().to_string();
+    let posts = chat.posts();
+    assert_eq!(posts.len(), before + 1, "one post: {posts:?}");
+    let post = &posts[before];
+    let text = post["text"].as_str().unwrap_or_default();
+    assert!(text.contains(&number) && text.contains("Checkout down"), "the text names the number and the title: {post}");
+    assert!(post["open_url"].as_str().is_some_and(|u| u.ends_with(&format!("/open/Incident/{inc}"))), "{post}");
+    t.k.update(desk, "Incident", inc, obj(json!({"description": "Card payments time out"})), None).await.expect("a later save");
+    t.settle().await;
+    assert_eq!(chat.posts().len(), before + 1, "a later save posts nothing");
+}
+
+async fn no_chat_connection_posts_nothing(t: &T, desk: &Ctx, chat: &StandIn) {
+    t.settings(json!({"chat_connection": ""})).await;
+    let before = chat.posts().len();
+    let inc = t.incident(desk, "Search down").await;
+    declare(t, desk, inc, json!({"plan": "Hourly"})).await.expect("declared");
+    t.settle().await;
+    assert_eq!(chat.posts().len(), before, "no chat connection named: nothing posted");
 }
 
 async fn declare(t: &T, who: &Ctx, inc: Uuid, params: Value) -> Result<Value, Error> {

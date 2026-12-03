@@ -1,0 +1,41 @@
+[
+  {
+    "id": "4f6d2a1e-8c3b-4e5f-9a7d-2b1c0e9f8a31",
+    "name": "IT Services: major incident to Slack",
+    "entity": "Incident",
+    "event": "updated",
+    "is_active": true,
+    "condition": "doc.major && !old.major && settings.ItsmSettings.chat_connection == 'chat_slack'",
+    "actions": [
+      {
+        "type": "call",
+        "connection": "chat_slack",
+        "operation": "post",
+        "inputs": {
+          "channel": "settings.ItsmSettings.chat_channel",
+          "text": "'Major incident ' + doc.number + ' (' + doc.priority + '): ' + doc.title + ' ' + settings.ItsmSettings.open_base + '/open/Incident/' + doc.id"
+        }
+      }
+    ]
+  },
+  {
+    "id": "9b2e7c44-1d6a-4b8e-a3f0-6c5d8e2f1b07",
+    "name": "IT Services: major incident to Teams",
+    "entity": "Incident",
+    "event": "updated",
+    "is_active": true,
+    "condition": "doc.major && !old.major && settings.ItsmSettings.chat_connection == 'chat_teams'",
+    "actions": [
+      {
+        "type": "call",
+        "connection": "chat_teams",
+        "operation": "post",
+        "inputs": {
+          "text": "'Major incident ' + doc.number + ' (' + doc.priority + '): ' + doc.title",
+          "open_url": "settings.ItsmSettings.open_base + '/open/Incident/' + doc.id",
+          "open_label": "'Open the incident'"
+        }
+      }
+    ]
+  }
+]

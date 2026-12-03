@@ -1,7 +1,7 @@
 - name: ItsmSettings
   label: IT Services Settings
   kind: settings
-  agent: {money: false, decides: [change_approval, freeze_action, problem_closes_incidents, reopen_days], sends: false}
+  agent: {money: false, decides: [change_approval, freeze_action, problem_closes_incidents, reopen_days, chat_connection, chat_channel, open_base], sends: false}
   module: itsm
   fields:
     - {name: note_edit_minutes, type: int, label: Minutes a Note May Be Corrected, default: 5, min: 0, max: 1440, description: "Its author may correct a work note or comment for this long after posting it; then it is final. 0 = never"}
@@ -15,6 +15,12 @@
     - {name: score_high_from, type: int, default: 8, min: 1, label: Questionnaire Score for High, description: "A change whose risk (or impact) questions add up to this or more is High"}
     - {name: impact_depth, type: int, default: 10, min: 1, max: 50, label: Impact Depth, description: "How many relations out from an item the impact route follows"}
     - {name: problem_closes_incidents, type: select, options: [Offer, Automatically], label: Closing a Problem, description: "Automatically: the incidents still open under a problem that is resolved are resolved with it, as before release 0.4. Offer: they stay open and the problem offers a button that resolves them. Left empty it is Automatically; a new workspace starts on Offer"}
+    - {name: chat_connection, type: data, max_length: 100, label: Chat Connection, description: "The name of the chat connection major incidents are posted to (chat_slack or chat_teams, taken up under Administration, Connections). Empty: nothing is posted"}
+    - {name: chat_channel, type: data, max_length: 200, label: Chat Channel, description: "Slack: the channel's id. Teams: leave empty (the connection is the channel's address)"}
+    - {name: open_base, type: data, max_length: 200, label: Address of This Workspace, description: "https://… as people open it: put in front of the links chat messages carry"}
+    - {name: major_chat_made, type: check, read_only: true, hidden: true, no_copy: true, description: "The two automations that post a major incident to chat are made once"}
+  rules:
+    - {name: chat_needs_address, check: "doc.chat_connection == null || doc.chat_connection == '' || (doc.open_base != null && doc.open_base.startsWith('https://'))", message: "Give the workspace's https address so chat messages can link to the incident"}
 
 - name: ItGroupMember
   label: Group Member

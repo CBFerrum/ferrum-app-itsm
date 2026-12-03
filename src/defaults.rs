@@ -170,3 +170,32 @@ pub(crate) async fn ensure_update_due(k: &Kernel, ctx: &Ctx) -> Result<()> {
     tx.commit().await?;
     Ok(())
 }
+
+/// The two automations that post a major incident to the team's chat (release 0.13.2): one for Slack, one for Teams, as an
+/// automation's `call` names its connection literally; each runs only when the settings name its connection.
+const MAJOR_CHAT: &str = include_str!("major_chat.json");
+
+/// Makes the chat automations once for the workspace (the settings record notes it), as [`ensure_update_due`] makes the
+/// reminder: a workspace that edits, switches off or deletes one keeps its choice, and a failed save is tried again.
+pub(crate) async fn ensure_major_chat(k: &Kernel, ctx: &Ctx) -> Result<()> {
+    let system = sys(ctx);
+    let mut tx = k.db.tenant_tx(ctx.tenant).await?;
+    let settings = k.find_tx(&system, &mut tx, "ItsmSettings", &[], None, 1).await?;
+    tx.commit().await?;
+    if settings.first().and_then(|s| s.get("major_chat_made")).and_then(Value::as_bool) == Some(true) {
+        return Ok(());
+    }
+    let list: Vec<Value> = serde_json::from_str(MAJOR_CHAT).map_err(|e| ferrum_kernel::Error::internal(format!("major_chat.json: {e}")))?;
+    for a in list {
+        ferrum_kernel::automation::save(k, &system, &obj(a)).await?;
+    }
+    let mut tx = k.db.tenant_tx(ctx.tenant).await?;
+    match settings.first().and_then(|s| s.get("id")).and_then(Value::as_str).and_then(|i| i.parse().ok()) {
+        Some(id) => k.set_values_tx(&system, &mut tx, "ItsmSettings", id, obj(json!({"major_chat_made": true}))).await?,
+        None => {
+            k.insert_tx(&system, &mut tx, "ItsmSettings", obj(json!({"major_chat_made": true}))).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(())
+}

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.2
+
+The `itsm` package is 0.8.2: four fields on IT Services Settings (`chat_connection`, `chat_channel`, `open_base`,
+`major_chat_made`) and a rule.
+
+- **A major incident is posted to chat.** Two automations, made once by the upkeep (`src/major_chat.json`), call Comms'
+  chat connection named in the settings (`chat_slack`'s `post` with the channel, or `chat_teams`' `post` with a button to
+  open the incident) when an incident becomes major: its number, priority and title and a link to it. The workspace's
+  https address is required once a chat connection is named. Nothing is posted while none is.
+
 ## 0.13.1
 
 The `itsm` package is 0.8.1: one hidden field on Incident (`alert_key`, unique) and one connection description.
