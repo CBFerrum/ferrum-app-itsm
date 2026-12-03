@@ -119,6 +119,11 @@ impl DocHook for PageHook {
         if name != "page_on_call" {
             return Ok(None);
         }
+        // Who may call is the desk's, as for declaring a major incident; an action carrying no effects cannot name its roles in the
+        // package, so the handler checks them.
+        if !(hc.ctx.is_admin || hc.ctx.is_system || hc.ctx.roles.iter().any(|r| r == "Service Desk" || r == "Change Manager")) {
+            return Err(Error::Forbidden("only the Service Desk or a Change Manager calls the on-call engineer".into()));
+        }
         let incident = id(doc, "id").ok_or_else(|| Error::internal("an incident without an id"))?;
         page(hc.kernel, hc.ctx, hc.tx, incident, true).await.map(Some)
     }

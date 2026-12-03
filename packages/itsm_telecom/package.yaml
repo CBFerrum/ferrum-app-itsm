@@ -20,7 +20,6 @@ overlays:
           name: page_on_call
           label: Call the On-Call Engineer
           permission: write
-          roles: [Service Desk, Change Manager]
           condition: "(doc.status == 'New' || doc.status == 'In Progress') && doc.itv_paging != 'Taken'"
           confirm: "Call the next person on the roster of this incident's assignment group?"
           contract:

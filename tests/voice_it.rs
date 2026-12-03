@@ -294,6 +294,12 @@ async fn only_the_desk_pages_and_only_with_a_roster(t: &T) {
     let requester = t.user("req@acme.test", &["Requester"]).await;
     let refused = t.page(&requester, inc, "page-6").await;
     assert!(refused.is_err(), "a requester does not page: {refused:?}");
+    // A role that may change incidents and is not the desk's: the handler's own check refuses it.
+    let write = ferrum_meta::PermissionDef { entity: "Incident".into(), read: true, write: true, ..Default::default() };
+    t.k.set_role_permission(&t.admin, "Incident Editor", &write).await.expect("a role that changes incidents");
+    let editor = t.user("editor@acme.test", &["Incident Editor"]).await;
+    let refused = t.page(&editor, inc, "page-6b").await;
+    assert!(matches!(refused, Err(Error::Forbidden(_))), "{refused:?}");
     let ungrouped = uid(&t.k.insert(&t.desk, "Incident", obj(json!({"title": "No group"}))).await.unwrap()["id"]);
     let r = t.page(&t.desk, ungrouped, "page-7").await;
     assert!(format!("{r:?}").contains("no assignment group"), "{r:?}");
