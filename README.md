@@ -42,7 +42,7 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 | | |
 |---|---|
-| **Version** | 0.12.0 (platform `>=0.4.0, <0.5`) |
+| **Version** | 0.13.0 (platform `>=0.4.0, <0.5`) |
 | **Kind** | Own interface at `/itsm/` (the desk, change flow and calendar, problems, major incidents, catalog, configuration items), plus generic records screens; a portal for employees |
 | **What it adds** | 34 entities (23 main, 11 child tables), 6 roles, 6 reports, 3 message templates, 8 notification automations, 1 approval policy per change and request, 1 menu module |
 | **Dashboards** | ITSM service (with Studio): open incidents, resolution targets missed, major incidents open, open incidents by priority, incidents opened by week, changes by state, requests by category; filtered by group, shared with the Service Desk and Change Managers, shown on the desk |
@@ -147,6 +147,22 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 - **Connector app `itsm-assets`.** An item names the fixed asset it is. It is found by serial number when none is named,
   and shows who holds it, where, and when its warranty ends, kept as Assets changes them. An asset is one item's.
+
+### 📣 Paging a group
+
+- **Page the Group** on a New or In Progress incident (Service Desk or a Change Manager) sends every member of its
+  assignment group a page: in the app as the notification kind "Pages for incidents of your groups" (a push unless a
+  person chooses otherwise), and by text where a text channel is on and the group's on-call roster gives them a number.
+  Paged again within a minute is refused. The incident keeps when it was last paged.
+- **A major incident pages its group once** when it becomes major (declared, or a P1 on a critical item).
+
+### ✉️ Mail, text and chat intake
+
+No code of IT Services: a Comms Manager makes an inbound route (Comms 0.14, Administration, Inbound Routes) whose target is
+`itsm.incident.create`. For mail: `{channel: Email, address: it@…, target_entity: Incident, operation: create, mapping:
+{title: subject, description: text_content, caller_email: sender, caller_name: sender_name}}`. For texts: `{channel: Text,
+target_entity: Incident, operation: create, mapping: {title: "=Text message", description: text_content, caller_phone:
+sender}}`. The same mail arriving twice opens one incident; the route runs with the rights of who saved it.
 
 ### 📟 Paging by a call (with the Telecom app)
 
@@ -369,6 +385,8 @@ Reports: six, listed under Features. Print formats: none ship. Messages: three m
 | **Assets** (`itsm-assets`) | An item is a fixed asset: custodian, location and warranty kept as Assets changes them | Assets and ERP installed |
 | **Telecom** (`itsm-telecom`) | The on-call roster is called, one call at a time, until someone presses 1 | Telecom installed; a sender for calls |
 | **Forms** (`itsm-forms`) | A resolved incident's caller is asked by a CSAT survey; the score is kept on the incident | Forms installed; a published survey named in the settings |
+| **Paging** | Page the Group: every member of the assignment group in the app, as a push by default, and by text where they have a number on the roster; once when an incident becomes major | Platform messages; a text channel for texts |
+| **Email intake** | A Comms Manager's inbound route turns a mail (or a text) to an address into an incident | Comms 0.14 installed |
 | **Platform calendars and service targets** | `itsm_hours` and the targets of incidents, requests and tasks | Platform |
 | **Platform approvals** | Change board and request approver groups, reminders and escalation | Platform |
 | **Notifications and automations** | Eight shipped automations, editable | Platform; mail for email |
@@ -385,7 +403,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 | Editable impact and urgency priority matrix | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Targets in working hours, paused while waiting | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Work notes and customer-visible comments | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Email and chat intake | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Email and chat intake | 🟡⁹ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Employee self-service portal | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Service catalog with its own forms | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Catalog approvals by group, with tasks | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
@@ -421,7 +439,8 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 ⁵ Items can be linked to fixed assets with the Assets app; nothing else is linked yet.
 ⁶ Jira Service Management Data Center is self-managed.
 ⁷ Releases group, schedule, deploy and roll back changes; builds and environments are not tracked.
-⁸ With Telecom installed, an assignment group's roster is called in order, one phone call at a time, until someone presses 1; there are no schedules by day or week yet.
+⁸ Any incident's group can be paged in the app (a push) and by text. With Telecom installed, an assignment group's roster is called in order, one phone call at a time, until someone presses 1; there are no schedules by day or week yet.
+⁹ A mail or a text to an address of the workspace opens an incident through a Comms inbound route (Comms 0.14); there is no intake screen of IT Services' own.
 
 ### 🏆 Where IT Services stands out
 

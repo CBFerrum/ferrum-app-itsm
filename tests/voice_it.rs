@@ -203,6 +203,74 @@ async fn scenario() {
     passing_it_on_pages_the_next_and_the_last_says_nobody_is_left(&t).await;
     only_the_desk_pages_and_only_with_a_roster(&t).await;
     acknowledge_is_the_incidents_own_action(&t).await;
+
+    // Paging a group in the app and by text (S2-I1): here, where Telecom's simulator gives the workspace a text channel.
+    let paged = a_page_goes_to_push_and_text(&t).await;
+    a_second_page_within_a_minute_is_refused(&t, paged).await;
+    only_the_desk_pages(&t).await;
+    declaring_major_pages_once(&t).await;
+}
+
+const PAGE_GROUP: &str = "itsm.incident.page";
+
+impl T {
+    async fn page_group(&self, who: &Ctx, incident: Uuid, key: &str) -> Result<Value, Error> {
+        Ok(self.k.invoke(who, Invocation::new(PAGE_GROUP, json!({"id": incident, "params": {}})).key(key)).await?.result)
+    }
+
+    /// The pages an incident's group was sent: (notifications of kind itsm.page, texts).
+    async fn pages(&self, incident: Uuid) -> (i64, i64) {
+        self.settle().await;
+        let told = self.count("select count(*) from notification where tenant_id = $1 and record_id = $2 and kind = 'itsm.page'", Some(incident)).await;
+        let texts = self
+            .count("select count(*) from message_send where tenant_id = $1 and record_id = $2 and channel = 'text' and template = 'itsm.page'", Some(incident))
+            .await;
+        (told, texts)
+    }
+}
+
+/// The design's test: a group of two, one with a number on the group's roster: two notifications of kind itsm.page, one text.
+async fn a_page_goes_to_push_and_text(t: &T) -> Uuid {
+    t.user("pa@acme.test", &["Service Desk"]).await;
+    t.user("pb@acme.test", &["Service Desk"]).await;
+    let group = t.group("Paging", &["pa@acme.test", "pb@acme.test"], &[(ANN, "pa@acme.test")]).await;
+    let inc = t.incident("Storage array degraded", group).await;
+    let r = t.page_group(&t.desk, inc, "group-page-1").await.expect("paged");
+    assert_eq!(r["paged"], json!(2), "{r}");
+    assert!(t.get(inc).await["paged_at"].is_string(), "the incident keeps when it was paged");
+    assert_eq!(t.pages(inc).await, (2, 1), "two in the app, one by text (the one with a number)");
+    inc
+}
+
+async fn a_second_page_within_a_minute_is_refused(t: &T, inc: Uuid) {
+    let again = t.page_group(&t.desk, inc, "group-page-2").await;
+    assert!(matches!(&again, Err(Error::Conflict(m)) if m.contains("a moment ago")), "{again:?}");
+    assert_eq!(t.pages(inc).await, (2, 1), "nothing sent twice");
+}
+
+async fn only_the_desk_pages(t: &T) {
+    let group = t.group("Paging two", &["pa@acme.test"], &[]).await;
+    let inc = t.incident("Backup job failed", group).await;
+    let requester = t.user("req3@acme.test", &["Requester"]).await;
+    let refused = t.page_group(&requester, inc, "group-page-3").await;
+    assert!(matches!(refused, Err(Error::Forbidden(_) | Error::NotFound(_))), "a requester does not page: {refused:?}");
+    // A role that may change incidents and is not the desk's: the handler's own check refuses it.
+    let write = ferrum_meta::PermissionDef { entity: "Incident".into(), read: true, write: true, ..Default::default() };
+    t.k.set_role_permission(&t.admin, "Incident Writer", &write).await.expect("a role that changes incidents");
+    let writer = t.user("writer@acme.test", &["Incident Writer"]).await;
+    let refused = t.page_group(&writer, inc, "group-page-4").await;
+    assert!(matches!(&refused, Err(Error::Forbidden(m)) if m.contains("the service desk pages a group")), "{refused:?}");
+    assert!(t.get(inc).await["paged_at"].is_null() && t.pages(inc).await == (0, 0), "no one was paged");
+}
+
+async fn declaring_major_pages_once(t: &T) {
+    let group = t.group("Paging three", &["pa@acme.test", "pb@acme.test"], &[]).await;
+    let inc = t.incident("Payments failing", group).await;
+    t.k.run_action(&t.desk, "Incident", inc, "declare_major", json!({"plan": "Every half hour"})).await.expect("declared");
+    assert!(t.get(inc).await["paged_at"].is_string(), "declaring it major paged the group");
+    assert_eq!(t.pages(inc).await.0, 2);
+    t.k.update(&t.desk, "Incident", inc, obj(json!({"description": "Card payments time out"})), None).await.expect("a later save");
+    assert_eq!(t.pages(inc).await.0, 2, "a later save of the major incident pages no one");
 }
 
 async fn pressing_one_acknowledges_the_incident_once(t: &T) {

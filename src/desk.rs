@@ -343,7 +343,16 @@ impl DocHook for IncidentHook {
     async fn after_save(&self, hc: &mut HookCtx<'_>, doc: &Doc, old: Option<&Doc>) -> Result<()> {
         // Where the connector with Forms is installed, a caller whose incident this save resolved is asked how satisfied they are.
         crate::forms::ask(hc, doc, old).await?;
+        // An incident that became major pages its assignment group once.
+        crate::page::on_major(hc, doc, old).await?;
         Ok(())
+    }
+
+    async fn action(&self, hc: &mut HookCtx<'_>, name: &str, doc: &Doc, _params: &Value) -> Result<Option<Value>> {
+        match name {
+            "page" => crate::page::page(hc, doc).await.map(Some),
+            _ => Ok(None),
+        }
     }
 
     async fn validate(&self, _hc: &mut HookCtx<'_>, doc: &Doc) -> Result<()> {

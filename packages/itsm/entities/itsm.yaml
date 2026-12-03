@@ -264,6 +264,7 @@
     - {name: major_manager, type: email, no_copy: true, label: Major Incident Manager}
     - {name: next_update_by, type: datetime, no_copy: true, label: Next Update By}
     - {name: bridge_url, type: data, max_length: 500, no_copy: true, label: Bridge, description: "Where the people working it meet: the address of a call or a channel"}
+    - {name: paged_at, type: datetime, read_only: true, no_copy: true, label: Last Paged}
     - {name: status, type: select, options: [New, In Progress, On Hold, Awaiting Caller, Resolved, Closed], default: New, in_list: true, in_filter: true, description: "Awaiting Caller stops the response and resolution clocks"}
     - {name: assignment_group, type: link, to: ItGroup, in_list: true, in_filter: true}
     - {name: assigned_to, type: email, in_list: true, in_filter: true, label: Assignee, description: "One of the assignment group's members"}
@@ -315,6 +316,18 @@
         effect: transactional_action
         returns: {type: object, properties: {status: {type: string}}}
         completion: "The incident is In Progress and, when it had no assignee, the person who took it is the assignee, committed with this receipt; taking one already In Progress changes nothing"
+    # The desk's (the handler checks the roles: an action with no effects cannot name them, 2b5a81a).
+    - name: page
+      label: Page the Group
+      permission: write
+      condition: "(doc.status == 'New' || doc.status == 'In Progress') && doc.assignment_group != null"
+      confirm: "Page every member of this incident's assignment group?"
+      contract:
+        effect: external_effect
+        unknown_outcome: manual
+        completion: "Every member of the incident's assignment group is sent the page in the app (as a push by default) and by text where a text channel is on and they have a number; committed with this receipt and sent after it"
+        returns: {type: object, properties: {paged: {type: integer}}}
+        agent: {money: false, destructive: false, decides: false}
     - name: declare_major
       label: Declare Major
       permission: write

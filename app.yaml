@@ -1,6 +1,6 @@
 id: itsm
 name: IT Services
-version: 0.12.0
+version: 0.13.0
 publisher: cbferrum
 summary: "Configuration items with classes and relations, a service catalog with approvals and tasks, incidents with targets, problems and known errors, and changes through a board, calendar and freezes"
 description: README.md
@@ -34,6 +34,7 @@ contributes:
   # person chooses how it reaches them.
   shell.notification:
     - {id: missing, label: Configuration items you own that discovery no longer finds, default: [inapp]}
+    - {id: page, label: Pages for incidents of your groups, default: [push]}
   # What the assistant should know in IT Services's pages, and what it suggests asking there.
   shell.assistant:
     - id: itsm

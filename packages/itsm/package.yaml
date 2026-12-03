@@ -1,5 +1,5 @@
 package: itsm
-version: 0.7.2
+version: 0.8.0
 label: IT Services
 description: "Configuration items and their dependencies, a service catalog, incidents by priority with their targets, problems, and changes with approval, conflicts, freezes and impact"
 depends: [core]
@@ -241,6 +241,19 @@ messages:
           subject: "Resolved: {{ doc.number }} {{ doc.title }}"
           body: "<p>The major incident <b>{{ doc.number }}</b> is resolved.</p><p>{{ values.resolution }}</p>"
         text: {text: "Resolved: {{ doc.number }} {{ doc.title }}. {{ values.resolution }}"}
+
+# A page to an incident's assignment group (src/page.rs): in the app as the notification kind itsm.page (a push unless the
+# person chose otherwise), and by text where a text channel is on and they have a number.
+  - key: itsm.page
+    label: Page an assignment group
+    entity: Incident
+    category: operational
+    channels: [inapp, text]
+    values: [by]
+    languages:
+      en:
+        inapp: {title: "{{ doc.priority }} {{ doc.number }}: {{ doc.title }}", text: "Paged by {{ values.by }}. Open it and take it."}
+        text: {text: "{{ doc.priority }} {{ doc.number }}: {{ doc.title }}. Paged by {{ values.by }}."}
 
 # An outside inventory, pulled hourly: described, not connected. A workspace points `base` at its inventory, gives the
 # key, edits the operation and the mapping to what that inventory answers, and turns it on (Admin, Connections). Each

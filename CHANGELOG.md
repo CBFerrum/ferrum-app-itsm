@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0
+
+Needs a platform whose messages take a notification kind (`notice`). The `itsm` package is 0.8.0: one field on Incident
+(`paged_at`), one action (`page`), one message template (`itsm.page`); `app.yaml` declares the notification kind `page`.
+
+- **Page the Group** (`Incident.page`). Every member of the incident's assignment group is sent `itsm.page` in the app,
+  as the notification kind `itsm.page` (a push by default), and by text where a text channel is on and the group's
+  on-call roster gives them a number. The Service Desk or a Change Manager presses it; a second page within a minute is
+  refused; a group with no members is refused.
+- **A major incident pages its group once**, as the system, when it becomes major and has a group.
+- **Mail and text intake** is a Comms inbound route to `itsm.incident.create` (README); IT Services adds no code for it.
+
 ## 0.12.0
 
 Needs Forms 0.9 (package `forms` 0.2) for the survey. The connector package `itsm_forms` 0.1.0 (the connector app

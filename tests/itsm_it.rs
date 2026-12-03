@@ -332,3 +332,70 @@ async fn scenario() {
     report(&k, tenant, Some(&agent), json!({"source": "scanner-dc1", "items": [found("vm-7", "db-server-1", json!({}))]})).await.unwrap();
     assert!(t.get("ConfigurationItem", db_server).await["missing_since"].is_null(), "seen again");
 }
+
+/// Mail intake (S2-I1, design row I1): a Comms Manager's inbound route sends a mail to IT Services' own create; no code of
+/// IT Services is involved. Against `FERRUM_ITSM_COMMS_TEST_DATABASE_URL` (default
+/// `postgres://ferrum:ferrum@localhost:5432/ferrum_itsm_comms_test`; reset first), with the real Comms app.
+#[test]
+#[ignore = "needs Comms 0.14.0 (inbound routes)"]
+fn an_email_route_opens_an_incident() {
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().thread_stack_size(16 << 20).build().unwrap();
+    rt.block_on(async { tokio::spawn(intake()).await.unwrap() });
+}
+
+async fn intake() {
+    let url = std::env::var("FERRUM_ITSM_COMMS_TEST_DATABASE_URL").unwrap_or_else(|_| "postgres://ferrum:ferrum@localhost:5432/ferrum_itsm_comms_test".into());
+    let db = Db::connect(DbConfig { url, max_connections: 16, ..Default::default() }).await.expect("connect");
+    sqlx::raw_sql("drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
+    let mut packages = ferrum_domain::packages().expect("platform packages");
+    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() == "itsm"));
+    packages.extend(ferrum_app_comms::packages().expect("Comms' packages"));
+    let catalog = Catalog::from_packages(packages).expect("catalog");
+    let mut hooks = HookRegistry::default();
+    ferrum_domain::register(&mut hooks);
+    hooks.app("itsm", &[], ferrum_app_itsm::register);
+    hooks.app("comms", &[], ferrum_app_comms::register);
+    let comms: Vec<String> = ferrum_app_comms::packages().unwrap().iter().map(|p| p.name().to_string()).collect();
+    hooks.own("comms", &comms);
+    let k = Kernel::boot(db, catalog, hooks, KernelSettings::default(), None).await.expect("boot");
+    ferrum_domain::maintenance(&k).await.expect("partitions");
+    let tenant = k
+        .create_tenant(NewTenant {
+            slug: "itmail".into(),
+            name: "Acme IT".into(),
+            admin_email: "admin@acme.test".into(),
+            admin_password: "Correct-Horse-9".into(),
+            admin_name: None,
+            packages: vec!["itsm".into(), "comms".into()],
+            settings: Some(json!({"timezone": "UTC"})),
+        })
+        .await
+        .expect("tenant");
+    let session = k.login("itmail", "admin@acme.test", "Correct-Horse-9").await.expect("login");
+    let admin = k.load_ctx(tenant, session.user, Some(session.token_version), "it".into()).await.expect("ctx");
+    // The route runs as who saved it: a Comms Manager who may also raise incidents.
+    let roles = vec!["Comms Manager".to_string(), "Service Desk".to_string()];
+    let id = k.create_user(&admin, "mail@acme.test", "mail@acme.test", Some("Correct-Horse-9"), &roles, false).await.expect("user");
+    let mgr = k.load_ctx(tenant, id, None, "it".into()).await.expect("ctx");
+    let account = k
+        .insert(&mgr, "EmailAccount", obj(json!({"account_name": "IT", "email_address": "it@acme.test", "enable_outgoing": false})))
+        .await
+        .expect("the IT mailbox");
+    let token =
+        k.run_action(&mgr, "EmailAccount", uid(&account["id"]), "rotate_inbound_token", json!({})).await.expect("token")["token"].as_str().unwrap().to_string();
+    let route = json!({"channel": "Email", "address": "it@acme.test", "target_entity": "Incident", "operation": "create", "enabled": true,
+                       "mapping": {"title": "subject", "description": "text_content", "caller_email": "sender", "caller_name": "sender_name"}});
+    k.insert(&mgr, "InboundRoute", obj(route)).await.expect("the route");
+    let raw = "From: Ann Lee <ann@outside.test>\r\nTo: it@acme.test\r\nSubject: VPN drops every hour\r\nMessage-ID: <vpn-1@outside.test>\r\n\
+               Date: Thu, 03 Dec 2026 09:00:00 +0000\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSince this morning, every hour.\r\n";
+    let incidents = || async {
+        let q = ListQuery { filters: ferrum_kernel::query::parse_filters(&json!({"title": "VPN drops every hour"})).unwrap(), ..Default::default() };
+        k.list(&admin, "Incident", &q).await.unwrap().rows
+    };
+    ferrum_app_comms::inbound::webhook(&k, tenant, &token, Some("message/rfc822"), raw.as_bytes()).await.expect("the mail is stored");
+    let made = incidents().await;
+    assert_eq!(made.len(), 1, "one incident: {made:?}");
+    assert_eq!(made[0]["caller_email"].as_str(), Some("ann@outside.test"), "the sender is the caller");
+    ferrum_app_comms::inbound::webhook(&k, tenant, &token, Some("message/rfc822"), raw.as_bytes()).await.expect("the same mail again");
+    assert_eq!(incidents().await.len(), 1, "the same mail again opens no second incident");
+}

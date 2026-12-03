@@ -11,6 +11,8 @@
 //!   matched to the items they are; items no longer reported marked for a person to look into.
 //! * `forms`: the connector with Forms (`itsm_forms`): a resolved incident's caller asked how satisfied they are, and
 //!   the score kept on the incident.
+//! * `page`: an incident's assignment group paged in the app (as a push) and by text, by hand or once when it becomes
+//!   major.
 //! * `assets`: the connector with Assets (`itsm_assets`): items linked to the fixed assets they
 //!   are, with who holds them, where, and their warranty.
 //!
@@ -27,6 +29,7 @@ mod discovery;
 mod forms;
 mod keys;
 mod notes;
+mod page;
 mod releases;
 mod reports;
 mod voice;
