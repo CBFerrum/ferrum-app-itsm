@@ -1,6 +1,7 @@
 - name: ItsmSettings
   label: IT Services Settings
   kind: settings
+  agent: {money: false, decides: [change_approval, freeze_action, problem_closes_incidents, reopen_days], sends: false}
   module: itsm
   fields:
     - {name: note_edit_minutes, type: int, label: Minutes a Note May Be Corrected, default: 5, min: 0, max: 1440, description: "Its author may correct a work note or comment for this long after posting it; then it is final. 0 = never"}
@@ -25,6 +26,7 @@
   label: Assignment Group
   label_plural: Assignment Groups
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: group_name
   description: A team that works incidents and requests, with its lead. An assignee is one of its members.
@@ -39,6 +41,7 @@
   label: Category
   label_plural: Categories
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: category_name
   description: A kind of incident or request. One with a parent is a subcategory of it.
@@ -52,6 +55,7 @@
   label: Priority Matrix Row
   label_plural: Priority Matrix
   kind: master
+  agent: {money: false, decides: true, sends: false}
   module: itsm
   title_field: matrix_name
   description: "The priority an impact and an urgency give, and the response and resolution times of that priority, as ISO 8601 durations (PT30M, PT4H, P2D) counted as working time on the calendar itsm_hours (Admin, Calendars): PT24H is 24 working hours."
@@ -72,6 +76,7 @@
   label: Request Task
   label_plural: Request Tasks
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: step_name
   description: One step of fulfilling a catalog request, for a group, made from the offering's steps once the request is approved. The request is fulfilled when its tasks are done.
@@ -89,7 +94,7 @@
     - {name: done_at, type: datetime, read_only: true, no_copy: true}
   actions:
     - {name: complete_task, label: Done, permission: write, condition: "doc.status == 'Open'",
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}, request: {type: [string, "null"]}}},
+       contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}, request: {type: [string, "null"]}}},
                   completion: "The task is Done, committed with this receipt. When it was its request's last, the request is Fulfilled; otherwise, the offering running its steps in order, the next step's tasks are Open"}}
   targets:
     - {name: complete, label: Completion, calendar: itsm_hours, within: "'PT' + string(doc.target_hours) + 'H'", pause_when: "doc.status == 'Waiting'", met_when: "doc.status == 'Done'", due_field: due_by, state_field: task_state}
@@ -100,6 +105,7 @@
   label: Note
   label_plural: Notes
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: body
   description: "An entry on an incident, request, problem or change: a work note for staff only, or a comment its caller sees. Kept in order with its author and time, corrected only by its author soon after, and never deleted by anyone but an administrator."

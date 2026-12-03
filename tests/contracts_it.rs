@@ -83,6 +83,47 @@ impl T {
     }
 }
 
+/// Whether an action is one an agent's call of must be classed (AG-4 section 1) and is not: one without effects, not
+/// read-only, and not a hidden action without a contract.
+fn unclassed(a: &ferrum_meta::ActionDef) -> bool {
+    let counted = a.effects.is_empty() && !a.read_only && !(a.hidden && a.contract.is_none());
+    counted && a.contract.as_ref().and_then(|c| c.agent.as_ref()).is_none()
+}
+
+/// AG-4: every entity of IT Services' three packages that is not a child table says what an agent's call of its record
+/// operations is, and every action it or an overlay adds that is counted says what an agent's call of it is.
+#[test]
+fn every_operation_is_classed_for_agents() {
+    let packages = ferrum_app_itsm::packages().expect("app packages");
+    let names: Vec<&str> = packages.iter().map(|p| p.name()).collect();
+    for p in ["itsm", ferrum_app_itsm::VOICE_PACKAGE, ferrum_app_itsm::CONNECTOR_PACKAGE] {
+        assert!(names.contains(&p), "{p} ships in the crate: {names:?}");
+    }
+    let (mut missing, mut walked) = (vec![], 0);
+    for p in &packages {
+        for e in p.entities.iter().filter(|e| !matches!(e.kind, ferrum_meta::EntityKind::Child | ferrum_meta::EntityKind::Ledger)) {
+            walked += 1;
+            if e.agent.is_none() {
+                missing.push(format!("{}: entity {} has no agent block", p.name(), e.name));
+            }
+            for a in e.actions.iter().filter(|a| unclassed(a)) {
+                missing.push(format!("{}: {}.{} has no contract.agent", p.name(), e.name, a.name));
+            }
+        }
+        for o in &p.manifest.overlays {
+            for op in &o.ops {
+                if let ferrum_meta::OverlayOp::AddAction { action } = op
+                    && unclassed(action)
+                {
+                    missing.push(format!("{}: {}.{} (overlay) has no contract.agent", p.name(), o.entity, action.name));
+                }
+            }
+        }
+    }
+    assert!(walked >= 23, "the walk reached the entities: {walked}");
+    assert!(missing.is_empty(), "unclassified for agents: {missing:#?}");
+}
+
 #[test]
 fn every_action_states_its_contract() {
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().thread_stack_size(16 << 20).build().unwrap();

@@ -11,6 +11,7 @@
   label: Configuration Item Class
   label_plural: Item Classes
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: class_name
   description: "A kind of configuration item and the attributes it carries (a router's firmware, a laptop's asset tag). An item of the class holds a value for each attribute it declares, kept as the item's `attributes` and checked against this list when it is saved."
@@ -25,6 +26,7 @@
   label: Relation Type
   label_plural: Relation Types
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: relation_name
   description: "How one item relates to another, read from the item that lists it (Orders runs on Server 1). The impact route follows a relation only if its type says where a failure flows: To the Item (what depends on or runs on another is hit when that one fails), To the Target (a part is part of something that fails with it), or None."
@@ -54,6 +56,7 @@
   label: Configuration Item
   label_plural: Configuration Items
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: ci_name
   description: Something IT runs, and what it depends on or runs on. Nothing depends on itself, however far round. Discovery tools report what they find; what people keep is theirs.
@@ -83,6 +86,7 @@
   label: Discovery Source
   label_plural: Discovery Sources
   kind: master
+  agent: {money: false, decides: true, sends: false}
   module: itsm
   title_field: source_name
   description: A scanner, an inventory or an agent that reports configuration items. Only a registered, active source is listened to; where two report one item, the one with the lower priority number keeps it.
@@ -113,6 +117,7 @@
         - {name: depends_on, type: data, label: Depends On, description: "The key of another item of this source"}
         - {name: connects_to, type: data, label: Connects To, description: "The key of another item of this source"}
       contract:
+        agent: {money: false, destructive: false, decides: false}
         effect: transactional_action
         retention_days: 7
         returns:
@@ -158,6 +163,7 @@
   label: Service Offering
   label_plural: Service Catalog
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: offering_name
   description: Something people may ask IT for, with how long it takes and whether it needs approval.
@@ -181,6 +187,7 @@
   label: Catalog Request
   label_plural: Catalog Requests
   kind: master
+  agent: {money: false, decides: false, sends: false, external: [create, update]}
   module: itsm
   title_field: offering
   description: Someone asking for something in the catalog; approved first when the offering needs it, by someone other than who asked.
@@ -208,16 +215,16 @@
     - {name: fulfilled_at, type: datetime, read_only: true, no_copy: true}
   actions:
     - {name: approve_request, label: Approve It, permission: write, condition: "doc.status == 'Submitted'",
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: false, decides: true}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The request is Approved by a Change Manager other than who asked, and its fulfilment tasks exist, committed with this receipt. Where the offering's approver group decides, their approval is asked for instead and the request stays Submitted until enough of them agree"}}
     - {name: reject_request, label: Reject It, permission: write, condition: "doc.status == 'Submitted'", params: [{name: note, type: text, label: Why, required: true}],
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: false, decides: true}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The request is Rejected with who decided and why, by a Change Manager other than who asked, committed with this receipt"}}
     - {name: fulfil, label: Fulfil It, permission: write, condition: "doc.status == 'Submitted' || doc.status == 'Approved'",
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The request is Fulfilled with the moment it was, committed with this receipt; refused while it waits for its approval or a task of it is not done"}}
     - {name: cancel_request, label: Cancel It, permission: write, condition: "doc.status == 'Submitted' || doc.status == 'Approved'",
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: true, decides: false}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The request is Cancelled, committed with this receipt; tasks already made stay as they are"}}
   rules:
     - {name: subcategory_of_category, check: "isEmpty(doc.subcategory) || (!isEmpty(doc.category) && links.subcategory.parent == doc.category)", field: subcategory, message: "must be a subcategory of the category"}
@@ -231,6 +238,7 @@
   label: Incident
   label_plural: Incidents
   kind: master
+  agent: {money: false, decides: false, sends: false, external: [create, update]}
   module: itsm
   title_field: title
   description: Something broken, reported by a caller. Its impact and urgency give its priority through the Priority Matrix, and the priority its response and resolution targets.
@@ -390,6 +398,7 @@
   label: Post-Incident Review
   label_plural: Post-Incident Reviews
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: incident
   description: What a major incident taught - what happened and when, its root cause, what went well, what to improve, and the actions that follow with who owns each. One for an incident.
@@ -412,6 +421,7 @@
   label: Problem
   label_plural: Problems
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: title
   description: The cause behind incidents, which link to it. Marked a known error with its workaround, and the workaround marked visible, it is published to the service desk's search and to the portal's suggestions. Resolved, it says its root cause and resolves the incidents still open under it, or offers to.
@@ -452,6 +462,7 @@
   label: Known Error
   label_plural: Known Errors
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: title
   description: A problem's workaround as the service desk and the portal find it. Made and kept in step with a known error whose workaround is marked visible; the desk may also write one by hand.
@@ -469,6 +480,7 @@
   label: Change Type
   label_plural: Change Types
   kind: master
+  agent: {money: false, decides: true, sends: false}
   module: itsm
   title_field: type_name
   description: "A kind of change and the path it takes. Pre-approved: from an approved template it needs no approval. Board: the members of its board decide, N of M. Emergency: a smaller group decides and the change is reviewed afterwards. A workspace adds its own types."
@@ -494,6 +506,7 @@
   label: Risk Question
   label_plural: Risk Questionnaire
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: question_text
   description: "A question asked of every change. Each answer scores; the scores of the questions that measure risk add up to the change's risk, those that measure impact to its impact, against the thresholds in the IT Services settings."
@@ -523,6 +536,7 @@
   label: Change Template
   label_plural: Change Templates
   kind: master
+  agent: {money: false, decides: true, sends: false}
   module: itsm
   title_field: template_name
   description: A change done the same way each time, with its plan, back-out plan and test plan. Once a Change Manager approves it, a change raised from it on a Pre-approved type needs no further approval.
@@ -566,6 +580,7 @@
   label: Change
   label_plural: Changes
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: title
   description: A change to something IT runs, of a type that sets its path to approval. With the change board on, a normal change is approved by N of the members of a group, an emergency one by a smaller group and reviewed afterwards, and one raised from an approved template by no one; no two approved changes touch one item at once.
@@ -606,22 +621,22 @@
     - {name: reviewed_by, type: email, read_only: true, no_copy: true}
   actions:
     - {name: submit_change, label: Submit It, permission: write, condition: "doc.status == 'Draft'",
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The change is Submitted for its approval, or Approved at once when its route is pre-approved and nothing else is approved on its item in its window, committed with this receipt; refused while its approving group has fewer members than the type asks"}}
     - {name: approve_change, label: Approve It, permission: write, condition: "doc.status == 'Submitted'",
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: false, decides: true}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The change is Approved, no other approved change being on its item in its window, committed with this receipt; one Change Manager other than who raised it decides, or, where its board or emergency group decides, their approval is asked for instead and the change stays Submitted until enough of them agree"}}
     - {name: reject_change, label: Reject It, permission: write, condition: "doc.status == 'Submitted'", params: [{name: note, type: text, label: Why, required: true}],
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: false, decides: true}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The change is Rejected with who decided and why, by a Change Manager other than who raised it, committed with this receipt"}}
     - {name: implement, label: Done, permission: write, condition: "doc.status == 'Approved'",
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The change is Implemented with the moment it was, committed with this receipt"}}
     - {name: close_change, label: Close It, permission: write, condition: "doc.status == 'Implemented'", params: [{name: note, type: text, label: Review}],
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The change is Closed, committed with this receipt; refused while the review its type asks for is not recorded"}}
     - {name: fail_change, label: It Failed, permission: write, condition: "doc.status == 'Implemented'", params: [{name: note, type: text, label: What happened, required: true}],
-       contract: {effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
+       contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, returns: {type: object, properties: {status: {type: string}}},
                   completion: "The change is Failed with what happened, committed with this receipt"}}
     - name: review_change
       label: Review It
@@ -632,6 +647,7 @@
         - {name: note, type: text, label: What we learned}
         - {name: open_incident, type: check, label: Open an incident for it}
       contract:
+        agent: {money: false, destructive: false, decides: false}
         effect: transactional_action
         returns: {type: object, properties: {status: {type: string}, incident: {type: [string, "null"], format: uuid, x-ferrum-link: Incident}}}
         completion: "The review's outcome, notes, reviewer and time are kept and the change is Closed, or Failed when the outcome is Failed, with an incident opened for a failed change when asked, committed with this receipt"
@@ -642,6 +658,7 @@
   label: Release
   label_plural: Releases
   kind: master
+  agent: {money: false, decides: false, sends: false}
   module: itsm
   title_field: release_name
   description: Changes that go out together, with the plan to deploy them, the plan to take them back, and their window. It is deployed once every change in it is implemented.
@@ -694,13 +711,13 @@
       permission: write
       condition: "doc.status == 'Planning' || doc.status == 'Scheduled'"
       params: [{name: change, type: link, to: ItChange, label: Change, required: true}]
-      contract: {effect: transactional_action, compensate_with: remove_change, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in this release, and in no other, committed with this receipt; refused for a change that is closed, rejected or failed, or in another release not cancelled"}
+      contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, compensate_with: remove_change, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in this release, and in no other, committed with this receipt; refused for a change that is closed, rejected or failed, or in another release not cancelled"}
     - name: remove_change
       label: Take a Change Out
       permission: write
       condition: "doc.status == 'Planning' || doc.status == 'Scheduled'"
       params: [{name: change, type: link, to: ItChange, label: Change, required: true}]
-      contract: {effect: transactional_action, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in no release, committed with this receipt"}
+      contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in no release, committed with this receipt"}
   numbering: {template: "REL-{YYYY}-{seq:5}"}
   list: {columns: [number, release_name, status, planned_start, owner], sort: planned_start desc}
 
@@ -708,6 +725,7 @@
   label: Change Freeze
   label_plural: Change Freezes
   kind: master
+  agent: {money: false, decides: true, sends: false}
   module: itsm
   title_field: reason
   description: A time no normal change is scheduled in; emergencies only.

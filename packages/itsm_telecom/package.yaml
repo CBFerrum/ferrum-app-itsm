@@ -1,5 +1,5 @@
 package: itsm_telecom
-version: 0.1.0
+version: 0.1.1
 label: IT Services and Telecom
 description: Page the on-call engineer by a phone call. The incident's assignment group has a roster; its people are called in order until one presses 1 to take the incident.
 depends: [itsm, telecom]
@@ -23,6 +23,7 @@ overlays:
           condition: "(doc.status == 'New' || doc.status == 'In Progress') && doc.itv_paging != 'Taken'"
           confirm: "Call the next person on the roster of this incident's assignment group?"
           contract:
+            agent: {money: false, destructive: false, decides: false}
             effect: external_effect
             unknown_outcome: manual
             completion: "The next person on the roster of the incident's assignment group is called by Telecom (the call is made with this receipt and placed once, after the commit); pressing 1 takes the incident, and busy, no answer, a failure or pressing 2 calls the next. A repeat under the key answers what was done"

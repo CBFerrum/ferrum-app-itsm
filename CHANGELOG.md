@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.1
+
+Needs a platform with agent classes (AG-4). The `itsm` package is 0.7.1 and `itsm_telecom` 0.1.1: no field, entity or
+action changes.
+
+- **What an agent's call of each operation is.** Every entity says what its record operations move, decide and send
+  (`agent:`): the priority matrix, change types, change templates, freezes and discovery sources decide what later records
+  may do, as do four settings (who approves a change, a change in a freeze, closing a problem, days to reopen); creating or
+  changing an incident or a catalog request sends mail to its caller. Every action without effects says it moves no money;
+  approving or rejecting a request or a change is a person's decision, and cancelling a request is destructive. An agent's
+  call of one of them waits for a person or runs as the workspace sets for that class.
+
 ## 0.10.0
 
 Needs the same platform as 0.6.0 and, for paging, Telecom 0.9. The `itsm` package is 0.7.0: one new action on Incident,
