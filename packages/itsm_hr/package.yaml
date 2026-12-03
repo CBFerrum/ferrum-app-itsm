@@ -1,0 +1,39 @@
+package: itsm_hr
+version: 0.1.0
+label: IT Services and HR
+description: An incident or a catalog request shows its caller as HR knows them (name, department, designation, manager) to people who may read HR's directory.
+depends: [itsm, hr]
+field_prefix: ith_
+
+# What this app asks of HR (src/people_hr.rs), always as the person looking: nothing of HR is copied onto IT Services' records.
+uses:
+  - {capability: hr.company.find_employee, version: "^0.14"}
+  - {capability: hr.company.people, version: "^0.14"}
+
+overlays:
+  - entity: Incident
+    ops:
+      - op: add_action
+        action:
+          name: caller_in_hr
+          label: Caller in HR
+          permission: read
+          read_only: true
+          hidden: true
+          contract:
+            effect: query
+            completion: "Nothing changes; what HR's directory says of the caller, to a person HR's directory answers"
+            returns: {type: object, properties: {known: {type: boolean}, name: {type: ["string", "null"]}, department: {type: ["string", "null"]}, designation: {type: ["string", "null"]}, manager: {type: ["string", "null"]}}}
+  - entity: CatalogRequest
+    ops:
+      - op: add_action
+        action:
+          name: caller_in_hr
+          label: Caller in HR
+          permission: read
+          read_only: true
+          hidden: true
+          contract:
+            effect: query
+            completion: "Nothing changes; what HR's directory says of the caller, to a person HR's directory answers"
+            returns: {type: object, properties: {known: {type: boolean}, name: {type: ["string", "null"]}, department: {type: ["string", "null"]}, designation: {type: ["string", "null"]}, manager: {type: ["string", "null"]}}}

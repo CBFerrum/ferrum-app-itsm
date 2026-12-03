@@ -4,7 +4,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import { ApiError, fromZonedInput, isolate, refusal, t } from "@ferrum/client";
+import { api, ApiError, docPath, fromZonedInput, isolate, refusal, t } from "@ferrum/client";
 import { Alert, Badge, Button, ButtonLink, Dialog, Field, FormSkeleton, LoadFailed, type Tone } from "@ferrum/kit";
 import { can, useMetaIndex, type Perms } from "@ferrum/records";
 import { rows } from "./data";
@@ -267,4 +267,51 @@ export function TargetBadge({ state, label }: { state: unknown; label?: string }
   const known = typeof state === "string" && Object.prototype.hasOwnProperty.call(TARGET, state) ? TARGET[state] : null;
   if (!known) return null;
   return <Badge tone={known.tone}>{label ? `${label}: ${known.word()}` : known.word()}</Badge>;
+}
+
+/** What HR's directory says of a caller (`caller_in_hr`, the connector with HR). */
+interface InHr {
+  known: boolean;
+  name?: string | null;
+  department?: string | null;
+  designation?: string | null;
+  manager?: string | null;
+}
+
+/** The caller as HR knows them, under the caller's address, where the connector with HR is installed: read as the person
+ *  looking when the page opens. Not known, or HR does not answer this person: nothing is shown; an error is logged. */
+export function CallerInHr({ entity, id }: { entity: "Incident" | "CatalogRequest"; id: string }) {
+  const meta = useMetaIndex();
+  const installed = !!meta.data?.packages.includes("itsm_hr");
+  const q = useQuery({
+    queryKey: ["itsm", "caller-in-hr", entity, id],
+    enabled: installed && !!id,
+    retry: false,
+    queryFn: () => api.post<InHr>(docPath(entity, id, "actions", "caller_in_hr"), {}),
+  });
+  useEffect(() => {
+    if (q.error) console.warn("the caller in HR could not be read", q.error);
+  }, [q.error]);
+  if (!installed || q.isError) return null;
+  if (q.isPending) {
+    return (
+      <section className="card card-pad" aria-busy="true" aria-label={t("Caller in HR")}>
+        <FormSkeleton fields={1} />
+      </section>
+    );
+  }
+  const p = q.data;
+  if (!p?.known) return null;
+  return (
+    <section className="card card-pad stack" aria-labelledby={`itsm-hr-${id}`}>
+      <h2 id={`itsm-hr-${id}`} className="section-title">
+        {t("Caller in HR")}
+      </h2>
+      <p>
+        <strong>{isolate(p.name ?? "")}</strong>
+      </p>
+      <p className="muted">{isolate([p.designation, p.department].filter(Boolean).join(" · "))}</p>
+      {p.manager ? <p className="muted">{t("Manager: {name}", { name: isolate(p.manager) })}</p> : null}
+    </section>
+  );
 }

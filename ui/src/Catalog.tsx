@@ -11,7 +11,7 @@ import { Alert, Badge, Button, Field, FormSkeleton, PageHead, PageSplit, PageSta
 import { make, record, rows, run, type Row, text, titleOf } from "./data";
 import { when } from "./desk";
 import { answerRows, asked, problems, questionsOf, search, stepsOf, taskOrder } from "./offering";
-import { Ask, Await, Gaps, Nav, Refused, TargetBadge, useRights } from "./ui";
+import { Ask, Await, CallerInHr, Gaps, Nav, Refused, TargetBadge, useRights } from "./ui";
 import { ApprovalState, useAsked } from "./Approval";
 import { Suggest } from "./Suggest";
 
@@ -351,6 +351,12 @@ export function RequestRoute() {
                         <dt className="muted">{t("Asked by")}</dt>
                         <dd>{isolate(text(request.requested_by))}</dd>
                       </div>
+                      {request.caller_email && request.caller_email !== request.requested_by ? (
+                        <div>
+                          <dt className="muted">{t("Caller")}</dt>
+                          <dd>{isolate(text(request.caller_email))}</dd>
+                        </div>
+                      ) : null}
                       {answers.map((a) => (
                         <div key={text(a.question)}>
                           <dt className="muted">{isolate(text(a.question))}</dt>
@@ -364,6 +370,7 @@ export function RequestRoute() {
                         </div>
                       ) : null}
                     </dl>
+                    <CallerInHr entity="CatalogRequest" id={id} />
                   </section>
                 }
               />

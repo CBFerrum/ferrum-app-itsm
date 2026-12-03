@@ -42,12 +42,12 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 | | |
 |---|---|
-| **Version** | 0.13.2 (platform `>=0.4.0, <0.5`) |
+| **Version** | 0.14.0 (platform `>=0.4.0, <0.5`) |
 | **Kind** | Own interface at `/itsm/` (the desk, change flow and calendar, problems, major incidents, catalog, configuration items), plus generic records screens; a portal for employees |
 | **What it adds** | 34 entities (23 main, 11 child tables), 6 roles, 6 reports, 3 message templates, 8 notification automations, 1 approval policy per change and request, 1 menu module |
 | **Dashboards** | ITSM service (with Studio): open incidents, resolution targets missed, major incidents open, open incidents by priority, incidents opened by week, changes by state, requests by category; filtered by group, shared with the Service Desk and Change Managers, shown on the desk |
 | **Depends on** | Ferrum core only |
-| **Works with** | Assets (connector `itsm-assets`), Telecom (connector `itsm-telecom`), Forms (connector `itsm-forms`), the platform's calendars, targets and approvals, discovery tools |
+| **Works with** | Assets (connector `itsm-assets`), Telecom (connector `itsm-telecom`), Forms (connector `itsm-forms`), HR (connector `itsm-hr`), the platform's calendars, targets and approvals, discovery tools |
 | **Languages** | English, Arabic (right to left), Hindi; a workspace can change any interface word |
 | **Tests** | 12 Rust tests (eleven walk an IT department's scenarios) and 15 interface test files |
 | **Licence** | AGPL-3.0-only |
@@ -196,6 +196,13 @@ sender}}`. The same mail arriving twice opens one incident; the route runs with 
   up under Administration, Connections), the Slack channel's id, and the workspace's https address the link starts with.
   Two automations ship (one per connection, made once; a workspace edits or switches them off under Automations). Empty
   settings post nothing.
+
+### 🧑‍💼 The caller in HR (with the HR app)
+
+- **Connector app `itsm-hr`.** On a major incident's page and a catalog request's page, under the caller, a card shows the
+  caller as HR knows them: name, department, designation and "Manager: …". It is read through HR's own operations as the
+  person looking, when the page opens: a person HR's directory does not answer, or a caller HR does not know, sees no card.
+  Nothing of HR is copied onto incidents or requests.
 
 ### 🚨 Incidents
 
@@ -405,6 +412,7 @@ Reports: six, listed under Features. Print formats: none ship. Messages: three m
 | **Paging** | Page the Group: every member of the assignment group in the app, as a push by default, and by text where they have a number on the roster; once when an incident becomes major | Platform messages; a text channel for texts |
 | **Email intake** | A Comms Manager's inbound route turns a mail (or a text) to an address into an incident | Comms 0.14 installed |
 | **Chat** | A major incident is posted once to a Slack or Teams channel with a link to open it | Comms' connection `chat_slack` or `chat_teams` taken up; the settings name it and the workspace's https address |
+| **HR** (`itsm-hr`) | An incident's or a request's caller shown as HR knows them (name, department, designation, manager), read with the viewer's own rights; nothing copied | HR 0.26 installed; the viewer may read HR's directory |
 | **Platform calendars and service targets** | `itsm_hours` and the targets of incidents, requests and tasks | Platform |
 | **Platform approvals** | Change board and request approver groups, reminders and escalation | Platform |
 | **Notifications and automations** | Eight shipped automations, editable | Platform; mail for email |
@@ -454,7 +462,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 ² Tools report to an intake as registered sources, with priority between them and retirement when not seen; the app does not scan networks or read cloud accounts itself, and ships no description of a named product.
 ³ Six reports and, with Studio, the dashboard ITSM service (three cards, four charts, a group filter), each figure read with the viewer's own rights.
 ⁴ Fields, rules and automations are added in Studio; the lifecycle states are fixed.
-⁵ Items can be linked to fixed assets with the Assets app; nothing else is linked yet.
+⁵ Items can be linked to fixed assets with the Assets app. With the HR app, an incident or request shows its caller's name, department, designation and manager as HR knows them, only to a person HR's directory answers (read as that person when the page opens; nothing of HR is stored in IT Services). Accounting and ERP are not linked yet.
 ⁶ Jira Service Management Data Center is self-managed.
 ⁷ Releases group, schedule, deploy and roll back changes; builds and environments are not tracked.
 ⁸ Any incident's group can be paged in the app (a push) and by text. With Telecom installed, an assignment group's roster is called in order, one phone call at a time, until someone presses 1; there are no schedules by day or week yet.

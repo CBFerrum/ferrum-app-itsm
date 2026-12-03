@@ -13,6 +13,7 @@
 //!   the score kept on the incident.
 //! * `page`: an incident's assignment group paged in the app (as a push) and by text, by hand or once when it becomes
 //!   major.
+//! * `people_hr`: the connector with HR (`itsm_hr`): the caller as HR knows them, read as the person looking.
 //! * `assets`: the connector with Assets (`itsm_assets`): items linked to the fixed assets they
 //!   are, with who holds them, where, and their warranty.
 //!
@@ -30,6 +31,7 @@ mod forms;
 mod keys;
 mod notes;
 mod page;
+mod people_hr;
 mod releases;
 mod reports;
 mod voice;
@@ -85,6 +87,10 @@ pub fn register(hooks: &mut HookRegistry) {
     hooks.scoped(&[FORMS_PACKAGE.to_string()], |h| {
         h.add_event_sink(Arc::new(forms::CsatSink));
     });
+    // The caller as HR knows them, read as the person looking, only where the connector is installed.
+    hooks.scoped(&[HR_PACKAGE.to_string()], |h| {
+        h.register("Incident", Arc::new(people_hr::CallerInHr)).register("CatalogRequest", Arc::new(people_hr::CallerInHr));
+    });
     hooks.add_site("itsm", site);
 }
 
@@ -108,6 +114,13 @@ pub const FORMS_PACKAGE: &str = forms::PACKAGE;
 /// The manifest of the connector app with Forms (`connectors/forms/app.yaml`): its package is `itsm_forms`, its code this
 /// crate's (`forms.rs`). It ships with IT Services.
 pub const FORMS_CONNECTOR_MANIFEST: &str = include_str!("../connectors/forms/app.yaml");
+
+/// The connector with HR's package: the caller as HR knows them.
+pub const HR_PACKAGE: &str = people_hr::PACKAGE;
+
+/// The manifest of the connector app with HR (`connectors/hr/app.yaml`): its package is `itsm_hr`, its code this crate's
+/// (`people_hr.rs`). It ships with IT Services.
+pub const HR_CONNECTOR_MANIFEST: &str = include_str!("../connectors/hr/app.yaml");
 
 /// This app's reports (listed in its menu, `packages/itsm/package.yaml`).
 pub fn reports() -> Vec<Arc<dyn ReportSource>> {
@@ -172,5 +185,8 @@ mod tests {
         let forms = ferrum_apps::AppManifest::parse(FORMS_CONNECTOR_MANIFEST).expect("connectors/forms/app.yaml");
         assert_eq!((forms.id.as_str(), forms.packages.clone()), ("itsm-forms", vec![FORMS_PACKAGE.to_string()]));
         assert!(packages().expect("packages").iter().any(|p| p.manifest.package == FORMS_PACKAGE), "its package ships in the crate");
+        let hr = ferrum_apps::AppManifest::parse(HR_CONNECTOR_MANIFEST).expect("connectors/hr/app.yaml");
+        assert_eq!((hr.id.as_str(), hr.packages.clone()), ("itsm-hr", vec![HR_PACKAGE.to_string()]));
+        assert!(packages().expect("packages").iter().any(|p| p.manifest.package == HR_PACKAGE), "its package ships in the crate");
     }
 }

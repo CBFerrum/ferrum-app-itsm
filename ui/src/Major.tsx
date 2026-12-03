@@ -12,7 +12,7 @@ import { useMe } from "@ferrum/records";
 import { record, rows, run, type Row, text, titleOf } from "./data";
 import { priorityTone, updateOverdue, when } from "./desk";
 import { isOpen, message, told, updatesOf, type Kind, type Told } from "./comms";
-import { Ask, Await, Nav, useRights, type Param } from "./ui";
+import { Ask, Await, CallerInHr, Nav, useRights, type Param } from "./ui";
 
 /** Who will be told, or why no one will. */
 function Audience({ who }: { who: Told }) {
@@ -188,6 +188,10 @@ export function MajorRoute() {
                       </h2>
                       <dl className="stack">
                         <div>
+                          <dt className="muted">{t("Caller")}</dt>
+                          <dd>{incident.caller_email ? isolate(text(incident.caller_email)) : "—"}</dd>
+                        </div>
+                        <div>
                           <dt className="muted">{t("Business service")}</dt>
                           <dd>{incident.service ? <Link to={`/ci/${text(incident.service)}`}>{isolate(titleOf(incident, "service"))}</Link> : "—"}</dd>
                         </div>
@@ -206,6 +210,7 @@ export function MajorRoute() {
                       </dl>
                       <Link to={`/e/Incident/${id}`}>{t("Open the whole record")}</Link>
                     </section>
+                    <CallerInHr entity="Incident" id={id} />
                     <section className="card card-pad stack" aria-labelledby="itsm-mj-told">
                       <h2 id="itsm-mj-told" className="section-title">
                         {t("Who is told")}

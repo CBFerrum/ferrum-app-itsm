@@ -1,0 +1,16 @@
+# IT Services' connector with HR: an incident or a catalog request shows its caller as HR knows them, read as the person
+# looking, nothing copied. Offered where both apps are installed; ships with IT Services.
+id: itsm-hr
+name: IT Services and HR
+version: 0.1.0
+publisher: cbferrum
+summary: Show an incident's or a request's caller as HR knows them, to people who may read HR's directory
+categories: [connector, support]
+license: AGPL-3.0-only
+homepage: https://github.com/CBFerrum/ferrum-app-itsm
+support: https://github.com/CBFerrum/ferrum-app-itsm/issues
+runtime: native
+platform: ">=0.4.0, <0.5"
+requires: {itsm: ">=0.14", hr: ">=0.26"}
+packages: [itsm_hr]
+uninstall: ask

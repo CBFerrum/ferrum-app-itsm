@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.0
+
+Needs HR 0.26 (package `hr` 0.14) for the caller in HR. The connector package `itsm_hr` 0.1.0 (the connector app
+`itsm-hr`) is new: one read-only action, `caller_in_hr`, on Incident and on CatalogRequest; no field.
+
+- **The caller as HR knows them** (where HR is installed). `caller_in_hr` asks HR's `hr.company.find_employee` and
+  `hr.company.people` with the viewer's own rights and answers name, department, designation and manager, or
+  `{"known": false}` when HR does not know the caller or does not answer this person. Nothing of HR is stored on the
+  record. The request page and the major incident's page show it under the caller (a card, only when known).
+
 ## 0.13.2
 
 The `itsm` package is 0.8.2: four fields on IT Services Settings (`chat_connection`, `chat_channel`, `open_base`,
