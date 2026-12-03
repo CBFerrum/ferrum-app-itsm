@@ -1,5 +1,5 @@
 package: itsm
-version: 0.8.0
+version: 0.8.1
 label: IT Services
 description: "Configuration items and their dependencies, a service catalog, incidents by priority with their targets, problems, and changes with approval, conflicts, freezes and impact"
 depends: [core]
@@ -259,6 +259,30 @@ messages:
 # key, edits the operation and the mapping to what that inventory answers, and turns it on (Admin, Connections). Each
 # item it lists becomes (or updates) the configuration item of that name. No product is named.
 connections:
+  # A monitoring system's alerts (Alertmanager's webhook shape): offered turned off; an administrator takes it up, stores
+  # its token and gives the monitor the connection's inbound address. Each alert opens one incident (found again by its
+  # key, so the same alert opens no second one), High impact and urgency; a resolved alert changes nothing: people resolve.
+  - name: itsm_monitoring_alerts
+    label: "Monitoring alerts (Alertmanager's webhook shape)"
+    description:
+      apps: [itsm]
+      base: https://set-by-the-workspace.invalid
+      meta: {label: "Monitoring alerts", notes: "Give the monitor this connection's inbound address and its token as the Authorization header. The pointers below read Alertmanager's webhook; edit them for another monitor."}
+      inbound:
+        verify: {type: token, header: authorization, secret: token}
+        max_bytes: 262144
+        map:
+          entity: Incident
+          as: system
+          outside: true
+          items_at: /alerts
+          by:
+            alert_key: {expr: "connection.id + ':' + string(item.fingerprint)", required: true}
+          create:
+            title: {at: /labels/alertname, required: true}
+            description: /annotations/summary
+            impact: {expr: "'High'"}
+            urgency: {expr: "'High'"}
   - name: itsm_inventory
     label: Outside inventory
     description:

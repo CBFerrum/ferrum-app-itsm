@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.1
+
+The `itsm` package is 0.8.1: one hidden field on Incident (`alert_key`, unique) and one connection description.
+
+- **Monitoring alerts open incidents.** The connection `itsm_monitoring_alerts` (offered turned off) takes a monitor's
+  webhook (Alertmanager's shape) with a token: each alert opens one incident as the system, marked as fetched from outside,
+  titled by the alert's name with its summary, High impact and urgency. The same alert never opens a second incident; an
+  alert without a name opens nothing; a resolved alert changes nothing.
+
 ## 0.13.0
 
 Needs a platform whose messages take a notification kind (`notice`). The `itsm` package is 0.8.0: one field on Incident

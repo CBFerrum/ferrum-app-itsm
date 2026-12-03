@@ -83,10 +83,22 @@ fn an_it_department() {
     rt.block_on(async { tokio::spawn(scenario()).await.unwrap() });
 }
 
+/// What opens the tests' vault (a connection's token is kept there): the database password of `url`, with Argon2id kept
+/// cheap for tests.
+fn opener(url: &str) -> ferrum_kernel::vault::Opener {
+    ferrum_kernel::vault::Opener {
+        database_url: url.to_string(),
+        file: "/nonexistent/root.key".into(),
+        kdf: ferrum_kernel::vault::Kdf { m_kib: 64, t: 1, p: 1 },
+        ..Default::default()
+    }
+}
+
 async fn scenario() {
     let url = std::env::var("FERRUM_ITSM_TEST_DATABASE_URL").unwrap_or_else(|_| "postgres://ferrum:ferrum@localhost:5432/ferrum_itsm_test".into());
-    let db = Db::connect(DbConfig { url, max_connections: 16, ..Default::default() }).await.expect("connect");
-    sqlx::raw_sql("drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
+    let db = Db::connect(DbConfig { url: url.clone(), max_connections: 16, ..Default::default() }).await.expect("connect");
+    sqlx::raw_sql("drop schema if exists vault cascade; drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
+    ferrum_kernel::vault::open(&db, opener(&url), false).await.expect("the vault");
     let mut packages = ferrum_domain::packages().expect("platform packages");
     // IT Services alone: its connectors need their apps' packages (tests/assets_it.rs, voice_it.rs, forms_it.rs).
     packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() == "itsm"));
@@ -331,6 +343,92 @@ async fn scenario() {
     assert_eq!(told, 1, "its owner, once");
     report(&k, tenant, Some(&agent), json!({"source": "scanner-dc1", "items": [found("vm-7", "db-server-1", json!({}))]})).await.unwrap();
     assert!(t.get("ConfigurationItem", db_server).await["missing_since"].is_null(), "seen again");
+
+    // ───────────── monitoring alerts (S14-8a) ─────────────
+    let alerts = take_up_alerts(&t).await;
+    alert_opens_incident_once(&t, alerts).await;
+    an_alert_without_a_name_opens_nothing(&t, alerts).await;
+}
+
+const ALERT_TOKEN: &str = "Bearer monitor-test-token-1";
+
+/// The connection the package offers for monitoring alerts, taken up as an administrator does, with a test token.
+async fn take_up_alerts(t: &T) -> Uuid {
+    let package = ferrum_app_itsm::packages().unwrap().into_iter().find(|p| p.name() == "itsm").unwrap();
+    let offer = package.manifest.connections.iter().find(|c| c["name"] == json!("itsm_monitoring_alerts")).expect("offered").clone();
+    let input: ferrum_kernel::connections::ConnectionInput = serde_json::from_value(json!({"name": "itsm_monitoring_alerts", "label": "Monitoring alerts",
+        "description": offer["description"], "secrets": {"token": ALERT_TOKEN}, "enabled": true}))
+    .unwrap();
+    t.k.save_connection_def(&t.admin, None, &input).await.expect("the connection")
+}
+
+/// A monitor's webhook (Alertmanager's shape) to the connection's inbound address, then the job that maps it.
+async fn alert(t: &T, conn: Uuid, token: &str, alerts: Value) -> Result<Value, Error> {
+    let headers = [("authorization".to_string(), token.to_string())].into_iter().collect();
+    let body = json!({"version": "4", "status": "firing", "receiver": "itsm", "alerts": alerts}).to_string();
+    let r = t.k.connection_inbound(conn, &headers, &Default::default(), body.as_bytes()).await;
+    while t.k.run_jobs_once(4).await.unwrap_or(0) > 0 {}
+    r
+}
+
+/// Incidents opened by alerts, and those of them whose change says it came from outside.
+async fn alerted(t: &T) -> (i64, i64) {
+    let mut tx = t.k.db.tenant_tx(t.tenant).await.unwrap();
+    let opened: i64 =
+        sqlx::query_scalar("select count(*) from e_incident where tenant_id = $1 and alert_key is not null").bind(t.tenant).fetch_one(&mut *tx).await.unwrap();
+    let outside: i64 = sqlx::query_scalar(
+        "select count(distinct o.record_id) from outbox o join e_incident i on i.tenant_id = o.tenant_id and i.id = o.record_id \
+         where o.tenant_id = $1 and i.alert_key is not null and o.payload->>'origin' = 'outside'",
+    )
+    .bind(t.tenant)
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    (opened, outside)
+}
+
+fn firing(fingerprint: &str, name: Option<&str>, summary: &str) -> Value {
+    let labels = name.map_or(json!({"severity": "critical"}), |n| json!({"alertname": n, "severity": "critical"}));
+    json!({"status": "firing", "fingerprint": fingerprint, "labels": labels, "annotations": {"summary": summary}, "startsAt": "2026-12-03T09:00:00Z"})
+}
+
+/// The design's test: one webhook of two alerts opens two incidents, High and High, from outside; the same again opens
+/// none; a wrong token is refused and opens none.
+async fn alert_opens_incident_once(t: &T, conn: Uuid) {
+    let two = json!([firing("fp-disk", Some("DiskFull"), "/var is 97% full on db-1"), firing("fp-cpu", Some("HighCpu"), "CPU above 95% for 10 minutes")]);
+    alert(t, conn, ALERT_TOKEN, two.clone()).await.expect("accepted");
+    assert_eq!(alerted(t).await, (2, 2), "two incidents, written as fetched from outside");
+    let mut tx = t.k.db.tenant_tx(t.tenant).await.unwrap();
+    let made: Vec<(String, Option<String>, String, String)> =
+        sqlx::query_as("select title, description, impact, urgency from e_incident where tenant_id = $1 and alert_key is not null order by title")
+            .bind(t.tenant)
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(made[0], ("DiskFull".into(), Some("/var is 97% full on db-1".into()), "High".into(), "High".into()), "{made:?}");
+    assert_eq!((made[1].0.as_str(), made[1].2.as_str(), made[1].3.as_str()), ("HighCpu", "High", "High"));
+    // The same body again (refused as a replay, or mapped onto the incidents it opened): still two.
+    let _ = alert(t, conn, ALERT_TOKEN, two).await;
+    assert_eq!(alerted(t).await.0, 2, "the same alerts open no second incident");
+    // A wrong token: refused, nothing opened.
+    let wrong = alert(t, conn, "Bearer not-the-token", json!([firing("fp-net", Some("LinkDown"), "uplink down")])).await;
+    assert!(matches!(wrong, Err(Error::Unauthorized(_))), "{wrong:?}");
+    assert_eq!(alerted(t).await.0, 2, "a wrong token opens none");
+}
+
+async fn an_alert_without_a_name_opens_nothing(t: &T, conn: Uuid) {
+    let _ = alert(t, conn, ALERT_TOKEN, json!([firing("fp-anon", None, "something happened")])).await;
+    let mut tx = t.k.db.tenant_tx(t.tenant).await.unwrap();
+    let opened: i64 = sqlx::query_scalar("select count(*) from e_incident where tenant_id = $1 and alert_key like '%:fp-anon'")
+        .bind(t.tenant)
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(opened, 0, "an alert without a name opens nothing (its title is required)");
+    assert_eq!(alerted(t).await.0, 2);
 }
 
 /// Mail intake (S2-I1, design row I1): a Comms Manager's inbound route sends a mail to IT Services' own create; no code of

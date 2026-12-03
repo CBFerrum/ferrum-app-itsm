@@ -42,7 +42,7 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 | | |
 |---|---|
-| **Version** | 0.13.0 (platform `>=0.4.0, <0.5`) |
+| **Version** | 0.13.1 (platform `>=0.4.0, <0.5`) |
 | **Kind** | Own interface at `/itsm/` (the desk, change flow and calendar, problems, major incidents, catalog, configuration items), plus generic records screens; a portal for employees |
 | **What it adds** | 34 entities (23 main, 11 child tables), 6 roles, 6 reports, 3 message templates, 8 notification automations, 1 approval policy per change and request, 1 menu module |
 | **Dashboards** | ITSM service (with Studio): open incidents, resolution targets missed, major incidents open, open incidents by priority, incidents opened by week, changes by state, requests by category; filtered by group, shared with the Service Desk and Change Managers, shown on the desk |
@@ -180,6 +180,14 @@ sender}}`. The same mail arriving twice opens one incident; the route runs with 
   incident reopened and resolved again is asked again. The score the caller gives comes back from Forms and is kept on
   the incident (Satisfaction); a later answer replaces an earlier one, an older one never does. A survey Forms refuses (not
   published, the person asked lately) never stops the resolution. No answer and no name crosses over: only the score.
+
+### 📡 Monitoring alerts
+
+- **Connection `itsm_monitoring_alerts`** (Administration, Connections; offered turned off). Give the monitor its inbound
+  address and its token as the Authorization header. Each alert in a webhook (Alertmanager's shape; the pointers are data
+  a workspace edits for another monitor) opens one incident titled by the alert's name, with its summary, High impact and
+  urgency, its priority from the matrix. The same alert again opens no second incident; an alert without a name opens
+  nothing; a wrong token is refused. A resolved alert changes nothing: people resolve incidents.
 
 ### 🚨 Incidents
 
@@ -381,6 +389,7 @@ Reports: six, listed under Features. Print formats: none ship. Messages: three m
 | With | How | Needs |
 |---|---|---|
 | **Discovery tools** | Network scanners, cloud inventories and agents post what they find to the intake | A registered source and a Discovery Agent API key |
+| **Monitoring alerts** | A monitor posts its alerts (Alertmanager's webhook shape) to a connection's inbound address; each alert opens one incident | The connection `itsm_monitoring_alerts` taken up, with a token |
 | **Outside inventory** | A described connection pulls items hourly | The inventory's API and a key |
 | **Assets** (`itsm-assets`) | An item is a fixed asset: custodian, location and warranty kept as Assets changes them | Assets and ERP installed |
 | **Telecom** (`itsm-telecom`) | The on-call roster is called, one call at a time, until someone presses 1 | Telecom installed; a sender for calls |
@@ -420,7 +429,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 | Impact route through relations | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Discovery of devices | 🟡² | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | On-call schedules and paging | 🟡⁸ | ✅ | ✅ | 🟡 | ❌ | ❌ |
-| Monitoring alerts open incidents | ❌ | ✅ | ✅ | ✅ | 🟡 | ❌ |
+| Monitoring alerts open incidents | ✅ | ✅ | ✅ | ✅ | 🟡 | ❌ |
 | Customer satisfaction survey | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Virtual agent and AI summaries | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Chat-ops in Slack or Teams | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
