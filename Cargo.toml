@@ -28,6 +28,8 @@ ferrum-app-erp = { git = "https://github.com/CBFerrum/ferrum-app-erp", branch = 
 ferrum-app-assets = { git = "https://github.com/CBFerrum/ferrum-app-assets", branch = "main" }
 # The connector's test places calls through Telecom's simulator (paging the on-call engineer).
 ferrum-app-telecom = { git = "https://github.com/CBFerrum/ferrum-app-telecom", branch = "main" }
+# The service dashboard is Studio items: tested with Studio (S8).
+ferrum-studio = { git = "https://github.com/CBFerrum/Ferrum", branch = "main" }
 ferrum-ops = { git = "https://github.com/CBFerrum/Ferrum", branch = "main" }
 ferrum-apps = { git = "https://github.com/CBFerrum/Ferrum", branch = "main" }
 tokio = { version = "1.45", features = ["rt-multi-thread", "macros", "sync", "time", "signal"] }

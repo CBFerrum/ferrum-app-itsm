@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.0
+
+Needs a platform with Studio's `studio:` package section (S8) and, for the panel, Ferrum-Frontend's `DashboardPanel`. The
+`itsm` package is 0.7.2: a `studio:` section, no entity changes. `ui/dist` is to be rebuilt.
+
+- **The service dashboard.** With Studio installed, the package ships the dashboard **ITSM service**: three cards (open
+  incidents, resolution targets missed in the last 30 days, major incidents open) and four charts (open incidents by
+  priority, incidents opened by week, changes by state, open requests by category), with a filter by assignment group
+  that narrows each widget whose entity has that field. Shared with the Service Desk and Change Managers; every figure is
+  read with the viewer's own rights, and someone it is not shared with is not told it exists.
+- **On the desk.** "Service at a glance" shows the dashboard at the foot of the desk, only to a person who may open it.
+
 ## 0.10.1
 
 Needs a platform with agent classes (AG-4). The `itsm` package is 0.7.1 and `itsm_telecom` 0.1.1: no field, entity or

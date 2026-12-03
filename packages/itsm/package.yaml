@@ -1,5 +1,5 @@
 package: itsm
-version: 0.7.1
+version: 0.7.2
 label: IT Services
 description: "Configuration items and their dependencies, a service catalog, incidents by priority with their targets, problems, and changes with approval, conflicts, freezes and impact"
 depends: [core]
@@ -269,3 +269,89 @@ connections:
             entity: ConfigurationItem
             by: {ci_name: item.name}
             set: {serial_number: item.serial, location: item.location}
+
+# The service desk's dashboard (S8): standard Studio items that arrive when Studio is installed. Every figure is read with
+# the viewer's own rights; the dashboard is shared with the desk and the Change Managers (a workspace may share it further).
+studio:
+  - entity: NumberCard
+    name: ITSM open incidents
+    record:
+      module: itsm
+      format: int
+      spec: {entity: Incident, filters: [[status, in, [New, In Progress, On Hold, Awaiting Caller]]], measures: [{fn: count}]}
+      sharing: roles
+      roles: [{role: Service Desk}, {role: Change Manager}]
+  - entity: NumberCard
+    name: ITSM resolution targets missed
+    record:
+      module: itsm
+      format: int
+      target: "0"
+      direction: Lower is better
+      description: Incidents opened in the last 30 days whose resolution target was missed
+      spec: {entity: Incident, filters: [[resolve_state, "=", breached]], measures: [{fn: count}],
+             date_range: {field: opened_at, from: today-30d, to: today}}
+      sharing: roles
+      roles: [{role: Service Desk}, {role: Change Manager}]
+  - entity: NumberCard
+    name: ITSM major incidents open
+    record:
+      module: itsm
+      format: int
+      target: "0"
+      direction: Lower is better
+      spec: {entity: Incident, filters: [[major, "=", true], [status, in, [New, In Progress, On Hold, Awaiting Caller]]], measures: [{fn: count}]}
+      sharing: roles
+      roles: [{role: Service Desk}, {role: Change Manager}]
+  - entity: DashboardChart
+    name: ITSM open incidents by priority
+    record:
+      module: itsm
+      chart_type: bar
+      source: query
+      spec: {entity: Incident, filters: [[status, in, [New, In Progress, On Hold, Awaiting Caller]]], group_by: [{field: priority}], measures: [{fn: count}]}
+      sharing: roles
+      roles: [{role: Service Desk}, {role: Change Manager}]
+  - entity: DashboardChart
+    name: ITSM incidents opened by week
+    record:
+      module: itsm
+      chart_type: line
+      source: query
+      spec: {entity: Incident, measures: [{fn: count}], time_series: {field: opened_at, bucket: week, from: today-12w, to: today, fill_zero: true}}
+      sharing: roles
+      roles: [{role: Service Desk}, {role: Change Manager}]
+  - entity: DashboardChart
+    name: ITSM changes by state
+    record:
+      module: itsm
+      chart_type: donut
+      source: query
+      spec: {entity: ItChange, group_by: [{field: status}], measures: [{fn: count}]}
+      sharing: roles
+      roles: [{role: Service Desk}, {role: Change Manager}]
+  - entity: DashboardChart
+    name: ITSM requests by category
+    record:
+      module: itsm
+      chart_type: bar
+      source: query
+      spec: {entity: CatalogRequest, filters: [[status, in, [Submitted, Approved, Awaiting Caller]]], group_by: [{field: category}], measures: [{fn: count}]}
+      sharing: roles
+      roles: [{role: Service Desk}, {role: Change Manager}]
+  - entity: Dashboard
+    name: ITSM service
+    record:
+      module: itsm
+      refresh_interval: 300
+      filters: [{name: assignment_group, label: Group, type: link, to: ItGroup}]
+      layout:
+        - {i: open, x: 0, y: 0, w: 4, h: 2, type: card, card: ITSM open incidents}
+        - {i: missed, x: 4, y: 0, w: 4, h: 2, type: card, card: ITSM resolution targets missed}
+        - {i: major, x: 8, y: 0, w: 4, h: 2, type: card, card: ITSM major incidents open}
+        - {i: priority, x: 0, y: 2, w: 6, h: 4, type: chart, chart: ITSM open incidents by priority}
+        - {i: opened, x: 6, y: 2, w: 6, h: 4, type: chart, chart: ITSM incidents opened by week}
+        - {i: changes, x: 0, y: 6, w: 6, h: 4, type: chart, chart: ITSM changes by state}
+        - {i: requests, x: 6, y: 6, w: 6, h: 4, type: chart, chart: ITSM requests by category}
+      sharing: roles
+      roles: [{role: Service Desk}, {role: Change Manager}]

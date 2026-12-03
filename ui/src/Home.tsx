@@ -7,7 +7,7 @@ import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, ApiError, isolate, refusal, t } from "@ferrum/client";
 import { Alert, Badge, Button, ButtonLink, Field, HomeSkeleton, LoadFailed, PageHead, PageStack, Queue, QueueGrid, QueueItem, StatePanel, StatusBadge } from "@ferrum/kit";
-import { can, useMe, useMetaIndex, type Me } from "@ferrum/records";
+import { can, DashboardPanel, useMe, useMetaIndex, type Me } from "@ferrum/records";
 import { make, rows, type Row, text, titleOf } from "./data";
 import { byPriority, incidentFlags, inTrouble, majors, parts, priorityTone, split, updateOverdue, when, type Flag } from "./desk";
 import { Suggest } from "./Suggest";
@@ -127,6 +127,30 @@ export function Home() {
   if (me.isPending) return <Frame><HomeSkeleton queues={3} /></Frame>;
   if (me.isError) return <Frame><LoadFailed error={me.error} onRetry={() => void me.refetch()} /></Frame>;
   return <Desk me={me.data} />;
+}
+
+/** The package's own dashboard (S8): its id, or nothing when Studio is not installed, the person may not open it, or it is gone. */
+const SERVICE = "ITSM service";
+
+function Glance() {
+  const q = useQuery({
+    queryKey: ["itsm", "glance"],
+    retry: false,
+    queryFn: async () => {
+      const found = await api.get<{ rows: { id: string; label: string; is_standard: boolean | null }[] }>("/api/app/studio/dashboards", { package: "itsm" }).catch(() => null);
+      return found?.rows.find((r) => r.is_standard && r.label === SERVICE)?.id ?? null;
+    },
+  });
+  // Shown only once the read answers: a refusal or not_found hides the panel; its own states are the kit's.
+  if (!q.data) return null;
+  return (
+    <section className="stack" aria-labelledby="itsm-glance">
+      <h2 id="itsm-glance" className="section-title">
+        {t("Service at a glance")}
+      </h2>
+      <DashboardPanel dashboard={q.data} />
+    </section>
+  );
 }
 
 function Frame({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
@@ -298,6 +322,7 @@ function Desk({ me }: { me: Me }) {
           )}
         </QueueGrid>
       )}
+      <Glance />
     </PageStack>
   );
 }

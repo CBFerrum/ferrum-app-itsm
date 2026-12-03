@@ -42,9 +42,10 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 | | |
 |---|---|
-| **Version** | 0.10.1 (platform `>=0.4.0, <0.5`) |
+| **Version** | 0.11.0 (platform `>=0.4.0, <0.5`) |
 | **Kind** | Own interface at `/itsm/` (the desk, change flow and calendar, problems, major incidents, catalog, configuration items), plus generic records screens; a portal for employees |
 | **What it adds** | 34 entities (23 main, 11 child tables), 6 roles, 6 reports, 3 message templates, 8 notification automations, 1 approval policy per change and request, 1 menu module |
+| **Dashboards** | ITSM service (with Studio): open incidents, resolution targets missed, major incidents open, open incidents by priority, incidents opened by week, changes by state, requests by category; filtered by group, shared with the Service Desk and Change Managers, shown on the desk |
 | **Depends on** | Ferrum core only |
 | **Works with** | Assets (connector `itsm-assets`), Telecom (connector `itsm-telecom`), the platform's calendars, targets and approvals, discovery tools |
 | **Languages** | English, Arabic (right to left), Hindi; a workspace can change any interface word |
@@ -264,6 +265,11 @@ Automations. Item owners are told when discovery no longer finds their item.
 | **Change Success** | Changes by type and outcome |
 | **Change Calendar** | Scheduled changes with their release, collisions and freezes |
 
+**Dashboard (with Studio).** ITSM service: open incidents, resolution targets missed in the last 30 days, major incidents open,
+open incidents by priority, incidents opened by week, changes by state and open requests by category, filtered by
+assignment group. It arrives when Studio is installed, is shared with the Service Desk and Change Managers, and shows at the
+foot of the desk as "Service at a glance" to whoever may open it.
+
 A report groups, filters and shows only fields you may read: a grouping you cannot read is refused, a default you
 cannot read falls back to the next you can, and a column you cannot read is left out.
 
@@ -392,7 +398,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 | Virtual agent and AI summaries | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Chat-ops in Slack or Teams | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Native mobile app | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Reports and dashboards | 🟡³ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Reports and dashboards | ✅³ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Custom fields and workflows without code | 🟡⁴ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Same data set as assets, HR, accounting and ERP | 🟡⁵ | ✅ | 🟡 | 🟡 | 🟡 | 🟡 |
 | Self-hosted | ✅ | ❌ | ✅⁶ | ❌ | ✅ | ✅ |
@@ -401,7 +407,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 
 ¹ A manager declares it with its bridge, sends updates to the service's subscribers, is reminded when the next is due, ends it and reviews it afterwards. The call or channel is not opened by itself, and only the service's subscribers are told (no stakeholder groups, no public status page).
 ² Tools report to an intake as registered sources, with priority between them and retirement when not seen; the app does not scan networks or read cloud accounts itself, and ships no description of a named product.
-³ Six reports; no shipped dashboard.
+³ Six reports and, with Studio, the dashboard ITSM service (three cards, four charts, a group filter), each figure read with the viewer's own rights.
 ⁴ Fields, rules and automations are added in Studio; the lifecycle states are fixed.
 ⁵ Items can be linked to fixed assets with the Assets app; nothing else is linked yet.
 ⁶ Jira Service Management Data Center is self-managed.
