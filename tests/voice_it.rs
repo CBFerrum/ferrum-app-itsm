@@ -199,7 +199,14 @@ async fn scenario() {
         }
     }
     let acc = k.get(&t.admin, "TelecomAccount", account, false).await.unwrap();
-    assert!(acc["simulated"] == json!(true) && !acc["default_voice_sender"].is_null(), "the simulator is connected: {acc:?}");
+    let jobs: Vec<(String, String, Option<String>)> = {
+        let mut tx = k.db.system_tx().await.unwrap();
+        let rows =
+            sqlx::query_as("select kind, status, last_error from job where tenant_id = $1 order by created_at").bind(tenant).fetch_all(&mut *tx).await.unwrap();
+        tx.commit().await.unwrap();
+        rows
+    };
+    assert!(acc["simulated"] == json!(true) && !acc["default_voice_sender"].is_null(), "the simulator is connected: {:?} {jobs:?}", acc.get("simulated"));
     k.run_action(&t.mgr, "TelecomAccount", uid(&acc["id"]), "freeze_clock", Value::Null).await.expect("freeze");
 
     pressing_one_acknowledges_the_incident_once(&t).await;

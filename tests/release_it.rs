@@ -197,7 +197,7 @@ async fn one_change_two_releases_at_once_joins_one(t: &T, desk: &Ctx, mgr: &Ctx)
 /// `pg_stat_activity`), and goes through once it is let go.
 async fn the_change_is_locked_while_it_joins(t: &T, desk: &Ctx, mgr: &Ctx) {
     let x = t.release(mgr, "Lock X", true).await;
-    let c = t.change(desk, "Patch L", "2031-05-05").await;
+    let c = t.change(desk, "Patch L", "2031-05-12").await;
     let mut hold = t.k.db.tenant_tx(t.tenant).await.unwrap();
     sqlx::query("select 1 from e_it_change where tenant_id = $1 and id = $2 for update").bind(t.tenant).bind(c).execute(&mut *hold).await.unwrap();
     let join = t.add(mgr, x, c);
