@@ -136,7 +136,7 @@ async fn scenario() {
     it_deploys_only_when_its_changes_are_implemented(&t, &desk, &mgr).await;
     the_release_field_is_set_only_from_the_release(&t, &desk, &mgr).await;
     the_service_desk_reads_and_does_not_move_a_release(&t, &desk, &mgr).await;
-    a_clerk_who_writes_releases_does_not_move_them(&t, &mgr).await;
+    a_clerk_who_writes_releases_does_not_move_a_release(&t, &mgr).await;
     a_change_the_caller_cannot_read_is_not_found(&t, &desk, &mgr).await;
 }
 

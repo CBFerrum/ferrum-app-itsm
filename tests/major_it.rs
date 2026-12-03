@@ -108,6 +108,7 @@ async fn scenario() {
     a_bridge_is_kept_with_the_declaration(&t, &desk).await;
     a_bridge_that_is_not_https_declares_nothing(&t, &desk).await;
     open_review_makes_one_review(&t, &desk).await;
+    a_second_review_by_hand_is_refused(&t, &desk).await;
     no_review_for_an_open_or_ordinary_incident(&t, &desk).await;
     a_published_review_says_its_cause(&t, &desk).await;
     a_requester_cannot_start_a_review(&t, &desk).await;
@@ -157,6 +158,15 @@ async fn open_review_makes_one_review(t: &T, desk: &Ctx) {
         "{r:?}"
     );
     open_review_twice_is_one_review(t, desk, inc).await;
+}
+
+/// The one review of an incident is held by the table too: a second one made by hand is refused, whatever the action does.
+async fn a_second_review_by_hand_is_refused(t: &T, desk: &Ctx) {
+    let inc = resolved_major(t, desk, "DNS down").await;
+    t.k.invoke(desk, Invocation::new("itsm.incident.open_review", json!({"id": inc})).key("r-hand")).await.expect("started");
+    let again = t.k.insert(&t.admin, "MajorReview", obj(json!({"incident": inc.to_string()}))).await;
+    assert!(again.is_err(), "a second review of one incident: {again:?}");
+    assert_eq!(t.reviews(inc).await.len(), 1);
 }
 
 async fn open_review_twice_is_one_review(t: &T, desk: &Ctx, inc: Uuid) {

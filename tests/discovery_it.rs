@@ -133,6 +133,7 @@ async fn scenario() {
     a_relation_to_a_later_item_is_linked_on_the_second_pass(&t, &agent).await;
     a_report_sent_again_under_its_key_changes_nothing(&t, &agent).await;
     two_reports_of_one_new_item_at_once_make_one(&t, &agent).await;
+    a_source_and_its_key_name_one_item_in_the_table(&t).await;
     a_requester_cannot_report(&t).await;
     a_role_that_only_reads_sources_cannot_report(&t).await;
     an_agent_cannot_change_a_source(&t, &agent).await;
@@ -266,6 +267,17 @@ async fn two_reports_of_one_new_item_at_once_make_one(t: &T, agent: &Ctx) {
     let made = [a.expect("one"), b.expect("other")].iter().filter(|r| r.result["created"] == json!(true)).count();
     assert_eq!(made, 1, "one of them made it, the other found it");
     assert_eq!(t.count("select count(*) from e_configuration_item where tenant_id = $1 and ci_name = 'raced-one'").await, 1);
+}
+
+/// What a source calls an item is that item's alone: the table says so, beside the source's row lock.
+async fn a_source_and_its_key_name_one_item_in_the_table(t: &T) {
+    let n = t
+        .count(
+            "select count(*) from pg_indexes where $1::uuid is not null and tablename = 'e_configuration_item' and indexdef ilike 'create unique%' \
+             and indexdef like '%discovered_by%' and indexdef like '%discovery_key%'",
+        )
+        .await;
+    assert_eq!(n, 1, "a unique index on (source, key)");
 }
 
 async fn a_requester_cannot_report(t: &T) {
