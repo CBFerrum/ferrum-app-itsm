@@ -1,0 +1,21 @@
+package: itsm_forms
+version: 0.1.0
+label: IT Services and Forms
+description: A resolved incident's caller is asked how satisfied they are by a Forms survey, and the score is kept on the incident.
+depends: [itsm, forms]
+field_prefix: itf_
+
+# What this app asks of Forms (src/forms.rs): a survey invitation for a resolved incident, once per resolution.
+uses:
+  - {capability: forms.form.send_survey, version: "^0.2"}
+
+overlays:
+  - entity: ItsmSettings
+    ops:
+      - {op: add_field, field: {name: itf_survey_form, type: link, to: Form, label: Satisfaction Survey,
+          description: "The published survey (Forms, with a CSAT metric) a caller is asked to answer when their incident is resolved. Empty: none is sent"}}
+  - entity: Incident
+    ops:
+      - {op: add_field, field: {name: itf_csat, type: decimal, label: Satisfaction, read_only: true, no_copy: true, description: "The caller's score from the survey they answered"}}
+      - {op: add_field, field: {name: itf_resolutions, type: int, default: 0, hidden: true, read_only: true, no_copy: true, description: "How many times it was resolved before: one survey per resolution"}}
+      - {op: add_field, field: {name: itf_survey_revision, type: int, hidden: true, read_only: true, no_copy: true, description: "The revision of the answer the score is from"}}

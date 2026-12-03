@@ -54,7 +54,9 @@ async fn scenario() {
     packages.extend(ferrum_ops::packages().expect("Operations' packages"));
     packages.extend(ferrum_app_erp::packages().expect("ERP's packages"));
     packages.extend(ferrum_app_assets::packages().expect("Assets' packages"));
-    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() != ferrum_app_itsm::VOICE_PACKAGE));
+    packages.extend(
+        ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() == "itsm" || p.name() == ferrum_app_itsm::CONNECTOR_PACKAGE),
+    );
     let catalog = Catalog::from_packages(packages).expect("catalog");
     assert_eq!(catalog.links_out_of_reach(ferrum_app_itsm::CONNECTOR_PACKAGE), Vec::<String>::new(), "whoever links an asset can look it up");
     let mut hooks = HookRegistry::default();

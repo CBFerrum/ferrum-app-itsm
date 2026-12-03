@@ -147,8 +147,9 @@ async fn scenario() {
     let db = Db::connect(DbConfig { url, max_connections: 16, ..Default::default() }).await.expect("connect");
     sqlx::raw_sql("drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
     let mut packages = ferrum_domain::packages().expect("platform packages");
-    // The assets connector needs Assets, which this suite does not install.
-    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE));
+    // The other connectors need their apps, which this suite does not install.
+    packages
+        .extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() == "itsm" || p.name() == ferrum_app_itsm::VOICE_PACKAGE));
     packages.extend(ferrum_app_telecom::packages().expect("telecom packages"));
     let names: Vec<String> = packages.iter().map(|p| p.name().to_string()).collect();
     let catalog = Catalog::from_packages(packages).expect("catalog");

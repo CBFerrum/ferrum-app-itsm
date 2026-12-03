@@ -146,12 +146,7 @@ async fn scenario() {
     sqlx::raw_sql("drop schema if exists vault cascade; drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
     ferrum_kernel::vault::open(&db, opener(&url), false).await.expect("the vault");
     let mut packages = ferrum_domain::packages().expect("platform packages");
-    packages.extend(
-        ferrum_app_itsm::packages()
-            .expect("app packages")
-            .into_iter()
-            .filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE && p.name() != ferrum_app_itsm::VOICE_PACKAGE),
-    );
+    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() == "itsm"));
     let catalog = Catalog::from_packages(packages).expect("catalog");
     let mut hooks = HookRegistry::default();
     ferrum_domain::register(&mut hooks);

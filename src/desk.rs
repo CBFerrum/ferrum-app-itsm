@@ -340,6 +340,12 @@ impl DocHook for IncidentHook {
         Ok(())
     }
 
+    async fn after_save(&self, hc: &mut HookCtx<'_>, doc: &Doc, old: Option<&Doc>) -> Result<()> {
+        // Where the connector with Forms is installed, a caller whose incident this save resolved is asked how satisfied they are.
+        crate::forms::ask(hc, doc, old).await?;
+        Ok(())
+    }
+
     async fn validate(&self, _hc: &mut HookCtx<'_>, doc: &Doc) -> Result<()> {
         if matches!(s(doc, "status"), Some("Resolved" | "Closed")) && s(doc, "resolution").is_none() {
             return Err(Error::field("resolution", "a resolved incident says how"));

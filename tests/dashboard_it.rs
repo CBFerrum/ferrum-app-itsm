@@ -48,12 +48,7 @@ async fn kernel_with_studio() -> Arc<Kernel> {
     let mut packages = ferrum_domain::packages().expect("platform packages");
     packages.extend(ferrum_studio::packages().expect("Studio's packages"));
     // IT Services alone: its connectors need their apps, which this suite does not run.
-    packages.extend(
-        ferrum_app_itsm::packages()
-            .expect("app packages")
-            .into_iter()
-            .filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE && p.name() != ferrum_app_itsm::VOICE_PACKAGE),
-    );
+    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() == "itsm"));
     let mut hooks = HookRegistry::default();
     ferrum_domain::register(&mut hooks);
     hooks.app("studio", &studio, ferrum_studio::register).own("studio", &studio);

@@ -1,0 +1,16 @@
+# IT Services' connector with Forms: a resolved incident's caller is asked how satisfied they are, and the score is kept on
+# the incident. Offered where both apps are installed; ships with IT Services.
+id: itsm-forms
+name: IT Services and Forms
+version: 0.1.0
+publisher: cbferrum
+summary: Ask a resolved incident's caller how satisfied they are and keep the score on the incident
+categories: [support]
+license: AGPL-3.0-only
+homepage: https://github.com/CBFerrum/ferrum-app-itsm
+support: https://github.com/CBFerrum/ferrum-app-itsm/issues
+runtime: native
+platform: ">=0.4.0, <0.5"
+requires: {itsm: ">=0.12", forms: ">=0.9"}
+packages: [itsm_forms]
+uninstall: ask

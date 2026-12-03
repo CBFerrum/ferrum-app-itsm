@@ -42,12 +42,12 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 | | |
 |---|---|
-| **Version** | 0.11.0 (platform `>=0.4.0, <0.5`) |
+| **Version** | 0.12.0 (platform `>=0.4.0, <0.5`) |
 | **Kind** | Own interface at `/itsm/` (the desk, change flow and calendar, problems, major incidents, catalog, configuration items), plus generic records screens; a portal for employees |
 | **What it adds** | 34 entities (23 main, 11 child tables), 6 roles, 6 reports, 3 message templates, 8 notification automations, 1 approval policy per change and request, 1 menu module |
 | **Dashboards** | ITSM service (with Studio): open incidents, resolution targets missed, major incidents open, open incidents by priority, incidents opened by week, changes by state, requests by category; filtered by group, shared with the Service Desk and Change Managers, shown on the desk |
 | **Depends on** | Ferrum core only |
-| **Works with** | Assets (connector `itsm-assets`), Telecom (connector `itsm-telecom`), the platform's calendars, targets and approvals, discovery tools |
+| **Works with** | Assets (connector `itsm-assets`), Telecom (connector `itsm-telecom`), Forms (connector `itsm-forms`), the platform's calendars, targets and approvals, discovery tools |
 | **Languages** | English, Arabic (right to left), Hindi; a workspace can change any interface word |
 | **Tests** | 12 Rust tests (eleven walk an IT department's scenarios) and 15 interface test files |
 | **Licence** | AGPL-3.0-only |
@@ -156,6 +156,14 @@ self-service portal in one open-source app, on the same data as the rest of your
   person its assignee when it had none), once; a 2, no answer, busy or a failed call calls the next person, and when the
   roster has no more the incident says **Nobody Left**. A call played by Telecom's simulator counts only in a sandbox.
   Not built: schedules by day and week, and escalating by time.
+
+### 😊 Satisfaction surveys (with the Forms app)
+
+- **Connector app `itsm-forms`.** Name a published Forms survey with a CSAT metric under IT Services Settings
+  (Satisfaction Survey). When an incident is resolved, its caller is invited to it by mail, once per resolution: an
+  incident reopened and resolved again is asked again. The score the caller gives comes back from Forms and is kept on
+  the incident (Satisfaction); a later answer replaces an earlier one, an older one never does. A survey Forms refuses (not
+  published, the person asked lately) never stops the resolution. No answer and no name crosses over: only the score.
 
 ### 🚨 Incidents
 
@@ -360,6 +368,7 @@ Reports: six, listed under Features. Print formats: none ship. Messages: three m
 | **Outside inventory** | A described connection pulls items hourly | The inventory's API and a key |
 | **Assets** (`itsm-assets`) | An item is a fixed asset: custodian, location and warranty kept as Assets changes them | Assets and ERP installed |
 | **Telecom** (`itsm-telecom`) | The on-call roster is called, one call at a time, until someone presses 1 | Telecom installed; a sender for calls |
+| **Forms** (`itsm-forms`) | A resolved incident's caller is asked by a CSAT survey; the score is kept on the incident | Forms installed; a published survey named in the settings |
 | **Platform calendars and service targets** | `itsm_hours` and the targets of incidents, requests and tasks | Platform |
 | **Platform approvals** | Change board and request approver groups, reminders and escalation | Platform |
 | **Notifications and automations** | Eight shipped automations, editable | Platform; mail for email |
@@ -394,7 +403,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 | Discovery of devices | 🟡² | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | On-call schedules and paging | 🟡⁸ | ✅ | ✅ | 🟡 | ❌ | ❌ |
 | Monitoring alerts open incidents | ❌ | ✅ | ✅ | ✅ | 🟡 | ❌ |
-| Customer satisfaction survey | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Customer satisfaction survey | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Virtual agent and AI summaries | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Chat-ops in Slack or Teams | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Native mobile app | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |

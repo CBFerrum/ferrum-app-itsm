@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0
+
+Needs Forms 0.9 (package `forms` 0.2) for the survey. The connector package `itsm_forms` 0.1.0 (the connector app
+`itsm-forms`) is new: one field on IT Services Settings and three on Incident.
+
+- **Satisfaction surveys** (where Forms is installed). IT Services Settings name a published survey with a CSAT metric;
+  when an incident is resolved its caller is invited by Forms' operation `forms.form.send_survey`, once per resolution
+  (`csat:{incident}:{n}`), so an incident reopened and resolved again is asked again. The score Forms reports
+  (`forms.survey_answered`) is kept on the incident, the latest revision of the answer only. A survey Forms refuses never
+  stops the resolution; it is logged.
+
 ## 0.11.0
 
 Needs a platform with Studio's `studio:` package section (S8) and, for the panel, Ferrum-Frontend's `DashboardPanel`. The

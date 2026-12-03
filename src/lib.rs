@@ -9,6 +9,8 @@
 //!   raise them, kept out of freezes and off each other's items.
 //! * `discovery`: what scanners, cloud inventories and agents find, reported to an intake and
 //!   matched to the items they are; items no longer reported marked for a person to look into.
+//! * `forms`: the connector with Forms (`itsm_forms`): a resolved incident's caller asked how satisfied they are, and
+//!   the score kept on the incident.
 //! * `assets`: the connector with Assets (`itsm_assets`): items linked to the fixed assets they
 //!   are, with who holds them, where, and their warranty.
 //!
@@ -22,6 +24,7 @@ mod cmdb;
 mod defaults;
 mod desk;
 mod discovery;
+mod forms;
 mod keys;
 mod notes;
 mod releases;
@@ -75,6 +78,10 @@ pub fn register(hooks: &mut HookRegistry) {
         h.register("Incident", Arc::new(voice::PageHook));
         h.add_event_sink(Arc::new(voice::CallEvents));
     });
+    // The score of a satisfaction survey Forms says was answered, kept on its incident, only where the connector is installed.
+    hooks.scoped(&[FORMS_PACKAGE.to_string()], |h| {
+        h.add_event_sink(Arc::new(forms::CsatSink));
+    });
     hooks.add_site("itsm", site);
 }
 
@@ -91,6 +98,13 @@ pub const VOICE_PACKAGE: &str = voice::PACKAGE;
 /// The manifest of the connector app with Telecom (`connectors/telecom/app.yaml`): its package is `itsm_telecom`, its code
 /// this crate's (`voice.rs`). It ships with IT Services.
 pub const TELECOM_CONNECTOR_MANIFEST: &str = include_str!("../connectors/telecom/app.yaml");
+
+/// The connector with Forms' package: a resolved incident's caller asked how satisfied they are.
+pub const FORMS_PACKAGE: &str = forms::PACKAGE;
+
+/// The manifest of the connector app with Forms (`connectors/forms/app.yaml`): its package is `itsm_forms`, its code this
+/// crate's (`forms.rs`). It ships with IT Services.
+pub const FORMS_CONNECTOR_MANIFEST: &str = include_str!("../connectors/forms/app.yaml");
 
 /// This app's reports (listed in its menu, `packages/itsm/package.yaml`).
 pub fn reports() -> Vec<Arc<dyn ReportSource>> {
@@ -151,5 +165,8 @@ mod tests {
         let voice = ferrum_apps::AppManifest::parse(TELECOM_CONNECTOR_MANIFEST).expect("connectors/telecom/app.yaml");
         assert_eq!((voice.id.as_str(), voice.packages.clone()), ("itsm-telecom", vec![VOICE_PACKAGE.to_string()]));
         assert!(packages().expect("packages").iter().any(|p| p.manifest.package == VOICE_PACKAGE), "its package ships in the crate");
+        let forms = ferrum_apps::AppManifest::parse(FORMS_CONNECTOR_MANIFEST).expect("connectors/forms/app.yaml");
+        assert_eq!((forms.id.as_str(), forms.packages.clone()), ("itsm-forms", vec![FORMS_PACKAGE.to_string()]));
+        assert!(packages().expect("packages").iter().any(|p| p.manifest.package == FORMS_PACKAGE), "its package ships in the crate");
     }
 }

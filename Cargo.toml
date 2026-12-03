@@ -17,6 +17,7 @@ rust_decimal = { version = "1.43", features = ["serde-with-str", "maths"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "uuid", "chrono", "rust_decimal", "json", "migrate", "macros"] }
+tracing = "0.1"
 uuid = { version = "1.10", features = ["v4", "v7", "serde"] }
 
 [dev-dependencies]
@@ -30,6 +31,8 @@ ferrum-app-assets = { git = "https://github.com/CBFerrum/ferrum-app-assets", bra
 ferrum-app-telecom = { git = "https://github.com/CBFerrum/ferrum-app-telecom", branch = "main" }
 # The service dashboard is Studio items: tested with Studio (S8).
 ferrum-studio = { git = "https://github.com/CBFerrum/Ferrum", branch = "main" }
+# A resolved incident's satisfaction survey: tested with the real Forms app.
+ferrum-app-forms = { git = "https://github.com/CBFerrum/ferrum-app-forms", branch = "main" }
 ferrum-ops = { git = "https://github.com/CBFerrum/Ferrum", branch = "main" }
 ferrum-apps = { git = "https://github.com/CBFerrum/Ferrum", branch = "main" }
 tokio = { version = "1.45", features = ["rt-multi-thread", "macros", "sync", "time", "signal"] }

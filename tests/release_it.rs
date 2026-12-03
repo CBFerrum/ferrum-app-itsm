@@ -86,12 +86,7 @@ async fn scenario() {
     let db = Db::connect(DbConfig { url, max_connections: 16, ..Default::default() }).await.expect("connect");
     sqlx::raw_sql("drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
     let mut packages = ferrum_domain::packages().expect("platform packages");
-    packages.extend(
-        ferrum_app_itsm::packages()
-            .expect("app packages")
-            .into_iter()
-            .filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE && p.name() != ferrum_app_itsm::VOICE_PACKAGE),
-    );
+    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() == "itsm"));
     let files = std::collections::BTreeMap::from([("package.yaml".to_string(), BLIND.to_string())]);
     packages.push(ferrum_meta::catalog::load_package_files(&files).expect("the test's package"));
     let catalog = Catalog::from_packages(packages).expect("catalog");
