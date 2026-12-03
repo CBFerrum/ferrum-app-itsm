@@ -162,7 +162,9 @@ async fn scenario() {
     hooks.app("telecom", &[], ferrum_app_telecom::register);
     let telecom_packages: Vec<String> = ferrum_app_telecom::packages().unwrap().iter().map(|p| p.name().to_string()).collect();
     hooks.own("telecom", &telecom_packages);
-    let k = Kernel::boot(db, catalog, hooks, KernelSettings::default(), None).await.expect("boot");
+    // Telecom's connect needs the server's own address for its callbacks; nothing here is sent to it.
+    let settings = KernelSettings { public_url: Some("http://127.0.0.1:9".into()), webhooks_allow_private: true, ..Default::default() };
+    let k = Kernel::boot(db, catalog, hooks, settings, None).await.expect("boot");
     ferrum_domain::maintenance(&k).await.expect("partitions");
     assert!(k.registry.catalog().package(ferrum_app_itsm::VOICE_PACKAGE).is_some(), "the booted kernel's catalog has it too");
     let tenant = k

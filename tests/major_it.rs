@@ -162,7 +162,7 @@ async fn open_review_makes_one_review(t: &T, desk: &Ctx) {
 
 /// The one review of an incident is held by the table too: a second one made by hand is refused, whatever the action does.
 async fn a_second_review_by_hand_is_refused(t: &T, desk: &Ctx) {
-    let inc = resolved_major(t, desk, "DNS down").await;
+    let inc = resolved_major(t, desk, "Resolver down").await;
     t.k.invoke(desk, Invocation::new("itsm.incident.open_review", json!({"id": inc})).key("r-hand")).await.expect("started");
     let again = t.k.insert(&t.admin, "MajorReview", obj(json!({"incident": inc.to_string()}))).await;
     assert!(again.is_err(), "a second review of one incident: {again:?}");
