@@ -189,11 +189,17 @@ async fn scenario() {
     ferrum_app_telecom::maintenance(&k, tenant).await.expect("telecom's upkeep");
     t.settle().await;
     let acc = k.list(&t.mgr, "TelecomAccount", &ListQuery::default()).await.unwrap().rows.remove(0);
-    if acc["default_voice_sender"].is_null() {
-        let admin = at_screen(&k, &t.admin).await;
-        k.run_action(&admin, "TelecomAccount", uid(&acc["id"]), "connect_channels", json!({"kinds": "text"})).await.expect("connect");
+    let account = uid(&acc["id"]);
+    let admin_at_screen = at_screen(&k, &t.admin).await;
+    k.run_action(&admin_at_screen, "TelecomAccount", account, "connect_channels", json!({"kinds": "text"})).await.expect("connect");
+    for _ in 0..10 {
         t.settle().await;
+        if k.get(&t.admin, "TelecomAccount", account, false).await.unwrap()["simulated"] == json!(true) {
+            break;
+        }
     }
+    let acc = k.get(&t.admin, "TelecomAccount", account, false).await.unwrap();
+    assert!(acc["simulated"] == json!(true) && !acc["default_voice_sender"].is_null(), "the simulator is connected: {acc:?}");
     k.run_action(&t.mgr, "TelecomAccount", uid(&acc["id"]), "freeze_clock", Value::Null).await.expect("freeze");
 
     pressing_one_acknowledges_the_incident_once(&t).await;
