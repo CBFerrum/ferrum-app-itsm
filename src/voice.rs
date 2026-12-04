@@ -42,6 +42,8 @@ const SCRIPT: &str = r#"[
   {"name": "bye", "hangup": {}}
 ]"#;
 /// How long a person's phone rings, and how long the whole call may last.
+/// Who the note says wrote it when the sink did and no person is known: an address, as a note's author is.
+const SYSTEM_AUTHOR: &str = "paging@itsm.invalid";
 const RING_SECONDS: i64 = 30;
 const TIME_LIMIT_SECONDS: i64 = 180;
 
@@ -82,7 +84,7 @@ async fn page(k: &Kernel, ctx: &Ctx, tx: &mut Tx, incident: Uuid, by_hand: bool)
             }));
         }
         k.set_values_tx(&sys(ctx), tx, "Incident", incident, set("Nobody Left")).await?;
-        let who = if ctx.email.is_empty() { "itsm".to_string() } else { ctx.email.clone() };
+        let who = s(&inc, "itv_paged").unwrap_or(SYSTEM_AUTHOR).to_string();
         note(k, ctx, tx, incident, &who, "Everyone on the roster was called and no one took it".into()).await?;
         return Ok(json!({"paged": null, "position": after, "paging": "Nobody Left"}));
     };
@@ -201,7 +203,7 @@ async fn take(k: &Kernel, ctx: &Ctx, tx: &mut Tx, incident: Uuid, call: Uuid) ->
         };
         let params = if member { json!({"by": person}) } else { json!({}) };
         k.invoke_tx(&sys(ctx), tx, &Invocation::new(ACKNOWLEDGE, json!({"id": incident, "params": params})).key(format!("itsm-take:{call}"))).await?;
-        let who = if person.is_empty() { "itsm".to_string() } else { person.clone() };
+        let who = if person.is_empty() { SYSTEM_AUTHOR.to_string() } else { person.clone() };
         note(k, ctx, tx, incident, &who, format!("{who} pressed 1 on the call and took it")).await?;
         k.set_values_tx(&sys(ctx), tx, "Incident", incident, obj(json!({"itv_paging": "Taken"}))).await?;
     } else {
