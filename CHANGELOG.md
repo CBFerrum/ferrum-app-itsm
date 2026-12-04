@@ -17,6 +17,7 @@ Needs the same platform as 0.6.0 and, for paging, Telecom 0.9. The `itsm` packag
   no one. Only the call the incident waits on is heard, once.
 - **What changes for a test or a server:** `register` takes IT Services' own handle, so it is called inside the platform's
   registration, `hooks.app("itsm", …)`, as the server does.
+- **What an agent may do is declared** (the platform's agent blocks) for what 0.7 to 0.10 added: the discovery source, the major incident review, the release and the on-call roster move no money, decide nothing and send nothing by themselves; the operations `report_item`, `add_change`, `remove_change` and `page_on_call` move no money, destroy nothing and decide nothing.
 - Not built: schedules by day and week, escalation by time, and voice codes.
 
 ## 0.9.0

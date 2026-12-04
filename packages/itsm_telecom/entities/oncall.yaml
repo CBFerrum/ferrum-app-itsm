@@ -3,6 +3,7 @@
   label_plural: On-Call Roster
   kind: master
   module: itsm
+  agent: {money: false, decides: false, sends: false}
   title_field: person
   description: Who is called, in order, for an assignment group's incidents. The first is called first; when one is busy, does not answer, or passes it on, the next is.
   fields:

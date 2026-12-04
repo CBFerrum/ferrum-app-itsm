@@ -84,6 +84,7 @@
   label_plural: Discovery Sources
   kind: master
   module: itsm
+  agent: {money: false, decides: false, sends: false}
   title_field: source_name
   description: A scanner, an inventory or an agent that reports configuration items. Only a registered, active source is listened to; where two report one item, the one with the lower priority number keeps it.
   fields:
@@ -113,6 +114,7 @@
         - {name: depends_on, type: data, label: Depends On, description: "The key of another item of this source"}
         - {name: connects_to, type: data, label: Connects To, description: "The key of another item of this source"}
       contract:
+        agent: {money: false, destructive: false, decides: false}
         effect: transactional_action
         retention_days: 7
         returns:
@@ -391,6 +393,7 @@
   label_plural: Post-Incident Reviews
   kind: master
   module: itsm
+  agent: {money: false, decides: false, sends: false}
   title_field: incident
   description: What a major incident taught - what happened and when, its root cause, what went well, what to improve, and the actions that follow with who owns each. One for an incident.
   fields:
@@ -643,6 +646,7 @@
   label_plural: Releases
   kind: master
   module: itsm
+  agent: {money: false, decides: false, sends: false}
   title_field: release_name
   description: Changes that go out together, with the plan to deploy them, the plan to take them back, and their window. It is deployed once every change in it is implemented.
   fields:
@@ -694,13 +698,13 @@
       permission: write
       condition: "doc.status == 'Planning' || doc.status == 'Scheduled'"
       params: [{name: change, type: link, to: ItChange, label: Change, required: true}]
-      contract: {effect: transactional_action, compensate_with: remove_change, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in this release, and in no other, committed with this receipt; refused for a change that is closed, rejected or failed, or in another release not cancelled"}
+      contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, compensate_with: remove_change, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in this release, and in no other, committed with this receipt; refused for a change that is closed, rejected or failed, or in another release not cancelled"}
     - name: remove_change
       label: Take a Change Out
       permission: write
       condition: "doc.status == 'Planning' || doc.status == 'Scheduled'"
       params: [{name: change, type: link, to: ItChange, label: Change, required: true}]
-      contract: {effect: transactional_action, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in no release, committed with this receipt"}
+      contract: {agent: {money: false, destructive: false, decides: false}, effect: transactional_action, returns: {type: object, properties: {change: {type: string, format: uuid, x-ferrum-link: ItChange}, changes: {type: integer}}}, completion: "The change is in no release, committed with this receipt"}
   numbering: {template: "REL-{YYYY}-{seq:5}"}
   list: {columns: [number, release_name, status, planned_start, owner], sort: planned_start desc}
 
