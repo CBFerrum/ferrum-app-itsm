@@ -6,9 +6,9 @@
   title_field: person
   description: Who is called, in order, for an assignment group's incidents. The first is called first; when one is busy, does not answer, or passes it on, the next is.
   fields:
-    - {name: group, type: link, to: ItGroup, required: true, in_list: true, in_filter: true, label: Assignment Group}
+    - {name: it_group, type: link, to: ItGroup, required: true, in_list: true, in_filter: true, label: Assignment Group}
     - {name: position, type: int, required: true, min: 1, max: 20, in_list: true, description: "1 is called first"}
     - {name: person, type: email, required: true, in_list: true, description: "A member of the group"}
     - {name: phone, type: phone, required: true, description: "The number that is called"}
-  unique: [[group, position]]
-  list: {columns: [group, position, person, phone], sort: position asc}
+  unique: [[it_group, position]]
+  list: {columns: [it_group, position, person, phone], sort: position asc}
