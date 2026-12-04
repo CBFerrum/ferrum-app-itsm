@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
-const PAGE: &str = "itsm.incident.page_on_call";
+const PAGE: &str = "itsm_telecom.incident.page_on_call";
 const TAKE: &str = "itsm.incident.acknowledge";
 const ANN: &str = "+447700900206";
 const NOBODY: &str = "+447700900202";
