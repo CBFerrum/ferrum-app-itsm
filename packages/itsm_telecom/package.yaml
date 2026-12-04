@@ -1,0 +1,44 @@
+package: itsm_telecom
+version: 0.1.0
+label: IT Services and Telecom
+description: Page the on-call engineer by a phone call. The incident's assignment group has a roster; its people are called in order until one presses 1 to take the incident.
+depends: [itsm, telecom]
+field_prefix: itv_
+# Telecom's operation that places a call, which IT Services calls through the platform's gate (src/voice.rs), at the versions it was built for.
+uses:
+  - {capability: telecom.telecom_call.create, version: "^0.9"}
+
+overlays:
+  - entity: Incident
+    ops:
+      - {op: add_field, column: true, after: bridge_url, field: {name: itv_paging, type: select, options: [Paging, Taken, Nobody Left, Stopped], read_only: true, no_copy: true, in_filter: true, label: Paging, description: "Paging: someone is being called. Taken: someone pressed 1. Nobody Left: everyone on the roster was called. Stopped: the incident was resolved first"}}
+      - {op: add_field, column: true, after: itv_paging, field: {name: itv_position, type: int, default: 0, read_only: true, no_copy: true, hidden: true}}
+      - {op: add_field, column: true, after: itv_position, field: {name: itv_call, type: link, to: TelecomCall, read_only: true, no_copy: true, hidden: true}}
+      - {op: add_field, after: itv_call, field: {name: itv_paged, type: email, read_only: true, no_copy: true, label: Called, description: "Whoever was called last"}}
+      - op: add_action
+        action:
+          name: page_on_call
+          label: Call the On-Call Engineer
+          permission: write
+          condition: "(doc.status == 'New' || doc.status == 'In Progress') && doc.itv_paging != 'Taken'"
+          confirm: "Call the next person on the roster of this incident's assignment group?"
+          contract:
+            agent: {money: false, destructive: false, decides: false, external: true}
+            effect: external_effect
+            unknown_outcome: manual
+            completion: "The next person on the roster of the incident's assignment group is called by Telecom (the call is made with this receipt and placed once, after the commit); pressing 1 takes the incident, and busy, no answer, a failure or pressing 2 calls the next. A repeat under the key answers what was done"
+            returns: {type: object, properties: {paged: {type: [string, "null"]}, position: {type: integer}, paging: {type: string}}}
+
+roles:
+  - name: Service Desk
+    permissions:
+      - {entity: OnCallPerson, read: true}
+  - name: Change Manager
+    permissions:
+      - {entity: OnCallPerson, read: true}
+  - name: Configuration Manager
+    permissions:
+      - {entity: OnCallPerson, read: true, write: true, create: true}
+
+personal_data:
+  - {entity: OnCallPerson, match: person, phone: phone, erase: [person, phone]}

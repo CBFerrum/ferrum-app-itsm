@@ -105,11 +105,16 @@ async fn scenario() {
     sqlx::raw_sql("drop schema if exists vault cascade; drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
     ferrum_kernel::vault::open(&db, opener(&url), false).await.expect("the vault");
     let mut packages = ferrum_domain::packages().expect("platform packages");
-    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE));
+    packages.extend(
+        ferrum_app_itsm::packages()
+            .expect("app packages")
+            .into_iter()
+            .filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE && p.name() != ferrum_app_itsm::VOICE_PACKAGE),
+    );
     let catalog = Catalog::from_packages(packages).expect("catalog");
     let mut hooks = HookRegistry::default();
     ferrum_domain::register(&mut hooks);
-    ferrum_app_itsm::register(&mut hooks);
+    hooks.app("itsm", &[], ferrum_app_itsm::register);
     let k = Kernel::boot(db, catalog, hooks, KernelSettings::default(), None).await.expect("boot");
     ferrum_domain::maintenance(&k).await.expect("partitions");
     let tenant = k

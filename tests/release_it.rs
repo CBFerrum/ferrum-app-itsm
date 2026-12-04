@@ -86,13 +86,18 @@ async fn scenario() {
     let db = Db::connect(DbConfig { url, max_connections: 16, ..Default::default() }).await.expect("connect");
     sqlx::raw_sql("drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
     let mut packages = ferrum_domain::packages().expect("platform packages");
-    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE));
+    packages.extend(
+        ferrum_app_itsm::packages()
+            .expect("app packages")
+            .into_iter()
+            .filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE && p.name() != ferrum_app_itsm::VOICE_PACKAGE),
+    );
     let files = std::collections::BTreeMap::from([("package.yaml".to_string(), BLIND.to_string())]);
     packages.push(ferrum_meta::catalog::load_package_files(&files).expect("the test's package"));
     let catalog = Catalog::from_packages(packages).expect("catalog");
     let mut hooks = HookRegistry::default();
     ferrum_domain::register(&mut hooks);
-    ferrum_app_itsm::register(&mut hooks);
+    hooks.app("itsm", &[], ferrum_app_itsm::register);
     let k = Kernel::boot(db, catalog, hooks, KernelSettings::default(), None).await.expect("boot");
     ferrum_domain::maintenance(&k).await.expect("partitions");
     for source in ferrum_app_itsm::reports() {
@@ -125,12 +130,14 @@ async fn scenario() {
     a_release_gathers_changes(&t, &desk, &mgr).await;
     a_change_is_in_one_release(&t, &desk, &mgr).await;
     one_change_two_releases_at_once_joins_one(&t, &desk, &mgr).await;
+    the_change_is_locked_while_it_joins(&t, &desk, &mgr).await;
     a_closed_change_does_not_join(&t, &desk, &mgr).await;
     a_release_without_a_window_is_not_scheduled(&t, &mgr).await;
     an_empty_release_does_not_deploy(&t, &mgr).await;
     it_deploys_only_when_its_changes_are_implemented(&t, &desk, &mgr).await;
     the_release_field_is_set_only_from_the_release(&t, &desk, &mgr).await;
     the_service_desk_reads_and_does_not_move_a_release(&t, &desk, &mgr).await;
+    a_clerk_who_writes_releases_does_not_move_a_release(&t, &mgr).await;
     a_change_the_caller_cannot_read_is_not_found(&t, &desk, &mgr).await;
 }
 
@@ -184,6 +191,34 @@ async fn one_change_two_releases_at_once_joins_one(t: &T, desk: &Ctx, mgr: &Ctx)
     assert_eq!([a.is_ok(), b.is_ok()].iter().filter(|ok| **ok).count(), 1, "{a:?} {b:?}");
     let held = t.get("ItChange", c).await["release"].as_str().unwrap().parse::<Uuid>().unwrap();
     assert!(held == x || held == y);
+}
+
+/// Adding a change takes its row first, so two releases take turns on it: with the row held elsewhere, the add waits (seen in
+/// `pg_stat_activity`), and goes through once it is let go.
+async fn the_change_is_locked_while_it_joins(t: &T, desk: &Ctx, mgr: &Ctx) {
+    let x = t.release(mgr, "Lock X", true).await;
+    let c = t.change(desk, "Patch L", "2031-05-12").await;
+    let mut hold = t.k.db.tenant_tx(t.tenant).await.unwrap();
+    sqlx::query("select 1 from e_it_change where tenant_id = $1 and id = $2 for update").bind(t.tenant).bind(c).execute(&mut *hold).await.unwrap();
+    let join = t.add(mgr, x, c);
+    let watch = async {
+        let mut seen = false;
+        for _ in 0..200 {
+            let waiting: i64 =
+                sqlx::query_scalar("select count(*) from pg_stat_activity where wait_event_type = 'Lock'").fetch_one(&t.k.db.pool).await.unwrap();
+            if waiting > 0 {
+                seen = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        hold.commit().await.unwrap();
+        seen
+    };
+    let (joined, seen) = tokio::join!(join, watch);
+    assert!(seen, "adding the change waits for whoever holds it");
+    joined.expect("and joins once it is let go");
+    assert_eq!(t.get("ItChange", c).await["release"], json!(x.to_string()));
 }
 
 async fn a_closed_change_does_not_join(t: &T, desk: &Ctx, mgr: &Ctx) {
@@ -277,6 +312,23 @@ async fn the_service_desk_reads_and_does_not_move_a_release(t: &T, desk: &Ctx, m
     let out = t.act(desk, "Release", r, "schedule_release", Value::Null).await;
     assert!(matches!(out, Err(Error::Forbidden(_))), "{out:?}");
     assert_eq!(t.get("Release", r).await["status"], "Planning");
+}
+
+/// The moves are the Change Manager's: a role that may write releases (the clerk) adds changes and moves none.
+async fn a_clerk_who_writes_releases_does_not_move_a_release(t: &T, mgr: &Ctx) {
+    let clerk = t.user("clerk2@acme.test", &["Release Clerk"]).await;
+    let r = t.release(mgr, "Clerk's", true).await;
+    for action in ["schedule_release", "cancel_release"] {
+        let out = t.act(&clerk, "Release", r, action, Value::Null).await;
+        assert!(matches!(out, Err(Error::Forbidden(_))), "{action}: {out:?}");
+    }
+    assert_eq!(t.get("Release", r).await["status"], "Planning");
+    t.act(mgr, "Release", r, "schedule_release", Value::Null).await.expect("the manager schedules it");
+    for (action, params) in [("mark_deployed", Value::Null), ("roll_back", json!({"reason": "no"}))] {
+        let out = t.act(&clerk, "Release", r, action, params).await;
+        assert!(matches!(out, Err(Error::Forbidden(_))), "{action}: {out:?}");
+    }
+    assert_eq!(t.get("Release", r).await["status"], "Scheduled");
 }
 
 async fn a_change_the_caller_cannot_read_is_not_found(t: &T, desk: &Ctx, mgr: &Ctx) {

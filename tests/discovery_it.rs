@@ -95,11 +95,16 @@ async fn scenario() {
     let db = Db::connect(DbConfig { url, max_connections: 16, ..Default::default() }).await.expect("connect");
     sqlx::raw_sql("drop schema if exists public cascade; create schema public;").execute(&db.pool).await.expect("reset");
     let mut packages = ferrum_domain::packages().expect("platform packages");
-    packages.extend(ferrum_app_itsm::packages().expect("app packages").into_iter().filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE));
+    packages.extend(
+        ferrum_app_itsm::packages()
+            .expect("app packages")
+            .into_iter()
+            .filter(|p| p.name() != ferrum_app_itsm::CONNECTOR_PACKAGE && p.name() != ferrum_app_itsm::VOICE_PACKAGE),
+    );
     let catalog = Catalog::from_packages(packages).expect("catalog");
     let mut hooks = HookRegistry::default();
     ferrum_domain::register(&mut hooks);
-    ferrum_app_itsm::register(&mut hooks);
+    hooks.app("itsm", &[], ferrum_app_itsm::register);
     let k = Kernel::boot(db, catalog, hooks, KernelSettings::default(), None).await.expect("boot");
     ferrum_domain::maintenance(&k).await.expect("partitions");
     let tenant = k
@@ -128,7 +133,9 @@ async fn scenario() {
     a_relation_to_a_later_item_is_linked_on_the_second_pass(&t, &agent).await;
     a_report_sent_again_under_its_key_changes_nothing(&t, &agent).await;
     two_reports_of_one_new_item_at_once_make_one(&t, &agent).await;
+    a_source_and_its_key_name_one_item_in_the_table(&t).await;
     a_requester_cannot_report(&t).await;
+    a_role_that_only_reads_sources_cannot_report(&t).await;
     an_agent_cannot_change_a_source(&t, &agent).await;
     an_old_workspace_gets_its_sources(&t, &agent).await;
     a_source_that_retires_retires(&t, &agent).await;
@@ -262,6 +269,17 @@ async fn two_reports_of_one_new_item_at_once_make_one(t: &T, agent: &Ctx) {
     assert_eq!(t.count("select count(*) from e_configuration_item where tenant_id = $1 and ci_name = 'raced-one'").await, 1);
 }
 
+/// What a source calls an item is that item's alone: the table says so, beside the source's row lock.
+async fn a_source_and_its_key_name_one_item_in_the_table(t: &T) {
+    let n = t
+        .count(
+            "select count(*) from pg_indexes where $1::uuid is not null and tablename = 'e_configuration_item' and indexdef ilike 'create unique%' \
+             and indexdef like '%discovered_by%' and indexdef like '%discovery_key%'",
+        )
+        .await;
+    assert_eq!(n, 1, "a unique index on (source, key)");
+}
+
 async fn a_requester_cannot_report(t: &T) {
     let asker = t.user("asker@acme.test", &["Requester"]).await;
     let r = report(t, &asker, None, json!({"source": "route-scan", "items": [item("q-1", "asked-one", json!({}))]})).await;
@@ -270,6 +288,18 @@ async fn a_requester_cannot_report(t: &T) {
     let r = t.k.invoke(&asker, Invocation::new(OP, json!({"id": src, "params": {"key": "q-2", "name": "asked-two"}})).key("q2")).await;
     assert!(r.is_err(), "{r:?}");
     assert!(t.item("asked-one").await.is_none() && t.item("asked-two").await.is_none());
+}
+
+/// The handler's own role check, which the gate's right to read a source does not give: a workspace's role that may read sources
+/// (an auditor's) reads them and reports nothing.
+async fn a_role_that_only_reads_sources_cannot_report(t: &T) {
+    let read = ferrum_meta::PermissionDef { entity: "DiscoverySource".into(), read: true, ..Default::default() };
+    t.k.set_role_permission(&t.admin, "Source Auditor", &read).await.expect("a role that reads sources");
+    let auditor = t.user("auditor@acme.test", &["Source Auditor"]).await;
+    let src = t.k.list(&auditor, "DiscoverySource", &Default::default()).await.expect("it reads them").rows[0]["id"].clone();
+    let r = t.k.invoke(&auditor, Invocation::new(OP, json!({"id": src, "params": {"key": "au-1", "name": "audited-one"}})).key("au1")).await;
+    assert!(matches!(&r, Err(Error::Forbidden(_))), "{r:?}");
+    assert!(t.item("audited-one").await.is_none());
 }
 
 async fn an_agent_cannot_change_a_source(t: &T, agent: &Ctx) {

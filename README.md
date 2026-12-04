@@ -7,13 +7,13 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.9.0-0369a1?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.10.0-0369a1?style=flat-square)](CHANGELOG.md)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Ferrum platform](https://img.shields.io/badge/runs%20on-Ferrum-2f5bea?style=flat-square)](https://github.com/CBFerrum/Ferrum)
 ![Rust](https://img.shields.io/badge/Rust-server-b7410e?style=flat-square&logo=rust)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-data-336791?style=flat-square&logo=postgresql&logoColor=white)
 ![React](https://img.shields.io/badge/React%20%2B%20TypeScript-interface-149eca?style=flat-square&logo=react&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-11%20Rust%20%2B%2015%20UI%20files-16a34a?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-12%20Rust%20%2B%2015%20UI%20files-16a34a?style=flat-square)
 
 ### Run IT the way ITIL describes it: know what you run, fix what breaks, change it safely.
 
@@ -42,13 +42,13 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 | | |
 |---|---|
-| **Version** | 0.9.0 (platform `>=0.4.0, <0.5`) |
+| **Version** | 0.10.0 (platform `>=0.4.0, <0.5`) |
 | **Kind** | Own interface at `/itsm/` (the desk, change flow and calendar, problems, major incidents, catalog, configuration items), plus generic records screens; a portal for employees |
-| **What it adds** | 33 entities (22 main, 11 child tables), 6 roles, 6 reports, 3 message templates, 8 notification automations, 1 approval policy per change and request, 1 menu module |
+| **What it adds** | 34 entities (23 main, 11 child tables), 6 roles, 6 reports, 3 message templates, 8 notification automations, 1 approval policy per change and request, 1 menu module |
 | **Depends on** | Ferrum core only |
-| **Works with** | Assets (connector `itsm-assets`), the platform's calendars, targets and approvals, discovery tools |
+| **Works with** | Assets (connector `itsm-assets`), Telecom (connector `itsm-telecom`), the platform's calendars, targets and approvals, discovery tools |
 | **Languages** | English, Arabic (right to left), Hindi; a workspace can change any interface word |
-| **Tests** | 11 Rust tests (ten walk an IT department's scenarios) and 15 interface test files |
+| **Tests** | 12 Rust tests (eleven walk an IT department's scenarios) and 15 interface test files |
 | **Licence** | AGPL-3.0-only |
 
 ## 📸 Screenshots
@@ -146,6 +146,15 @@ self-service portal in one open-source app, on the same data as the rest of your
 
 - **Connector app `itsm-assets`.** An item names the fixed asset it is. It is found by serial number when none is named,
   and shows who holds it, where, and when its warranty ends, kept as Assets changes them. An asset is one item's.
+
+### 📟 Paging by a call (with the Telecom app)
+
+- **Connector app `itsm-telecom`.** Each assignment group has a roster (Configuration Manager: On-Call Roster): who is
+  called, at what number, in what order. **Call the On-Call Engineer** on an incident calls the first person, reads the
+  incident out and asks for 1 to take it or 2 to pass it on. A 1 takes the incident through **Take It** (In Progress, the
+  person its assignee when it had none), once; a 2, no answer, busy or a failed call calls the next person, and when the
+  roster has no more the incident says **Nobody Left**. A call played by Telecom's simulator counts only in a sandbox.
+  Not built: schedules by day and week, and escalating by time.
 
 ### 🚨 Incidents
 
@@ -344,6 +353,7 @@ Reports: six, listed under Features. Print formats: none ship. Messages: three m
 | **Discovery tools** | Network scanners, cloud inventories and agents post what they find to the intake | A registered source and a Discovery Agent API key |
 | **Outside inventory** | A described connection pulls items hourly | The inventory's API and a key |
 | **Assets** (`itsm-assets`) | An item is a fixed asset: custodian, location and warranty kept as Assets changes them | Assets and ERP installed |
+| **Telecom** (`itsm-telecom`) | The on-call roster is called, one call at a time, until someone presses 1 | Telecom installed; a sender for calls |
 | **Platform calendars and service targets** | `itsm_hours` and the targets of incidents, requests and tasks | Platform |
 | **Platform approvals** | Change board and request approver groups, reminders and escalation | Platform |
 | **Notifications and automations** | Eight shipped automations, editable | Platform; mail for email |
@@ -376,7 +386,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 | Configuration database with classes and relations | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Impact route through relations | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Discovery of devices | 🟡² | ✅ | 🟡 | ✅ | ✅ | ✅ |
-| On-call schedules and paging | ❌ | ✅ | ✅ | 🟡 | ❌ | ❌ |
+| On-call schedules and paging | 🟡⁸ | ✅ | ✅ | 🟡 | ❌ | ❌ |
 | Monitoring alerts open incidents | ❌ | ✅ | ✅ | ✅ | 🟡 | ❌ |
 | Customer satisfaction survey | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Virtual agent and AI summaries | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
@@ -396,6 +406,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 ⁵ Items can be linked to fixed assets with the Assets app; nothing else is linked yet.
 ⁶ Jira Service Management Data Center is self-managed.
 ⁷ Releases group, schedule, deploy and roll back changes; builds and environments are not tracked.
+⁸ With Telecom installed, an assignment group's roster is called in order, one phone call at a time, until someone presses 1; there are no schedules by day or week yet.
 
 ### 🏆 Where IT Services stands out
 
@@ -410,7 +421,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 
 - 📬 **Email and chat intake** into incidents and requests.
 - 🛰️ **Discovery, monitoring and event management** that find things and open incidents by themselves.
-- 📟 **On-call schedules and paging.**
+- 📟 **On-call schedules** by day and week (paging by a phone call is built; who is on call is the roster's order).
 - 🤖 **AI**: virtual agents, summaries and suggested resolutions.
 - 📱 **Native apps, chat-ops and satisfaction surveys.**
 - 📦 **Builds and environments in release management**, and years of marketplace integrations.
@@ -422,6 +433,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 
 ### ✅ Recently shipped
 
+- [x] **0.10.0.** Page the on-call engineer by a phone call through Telecom; pressing 1 takes the incident, and Take It is an action of its own.
 - [x] **0.9.0.** Releases: changes grouped, scheduled, deployed once implemented, rolled back with why; the calendar names the release.
 - [x] **0.8.0.** A major incident's bridge, a reminder when its next update falls due, and its post-incident review.
 - [x] **0.7.0.** Discovery through one declared operation from registered sources: priority between sources, depends-on and connects-to, retire when not seen.
@@ -443,7 +455,7 @@ Compared with ServiceNow ITSM, Jira Service Management, Freshservice, ManageEngi
 - [ ] **Helpdesk tickets raised as incidents**, so one customer problem is not typed twice.
 - [ ] **Satisfaction survey** after an incident or request.
 - [ ] **Alert and monitoring intake** that opens or updates one incident per alert.
-- [ ] **On-call schedules** with escalation and paging.
+- [ ] **On-call schedules** by day and week, with escalation by time.
 - [ ] **Tell an assignment group's members** when an incident is assigned to the group.
 
 ### 🔭 Later
@@ -516,6 +528,7 @@ What the integration tests walk:
   resolved and breached, a problem resolving its incidents, changes through freezes and conflicts, who may do what, and discovery.
 - `tests/desk_it.rs`: callers, groups, categories and the matrix, notes read by permission, targets on a calendar a
   workspace edits, the portal role, catalog questions, notifications and reports.
+- `tests/voice_it.rs`: Telecom's simulator calling a group's roster in order: a press of 1 takes the incident once, a simulated press outside a sandbox takes nothing, no answer or a 2 calls the next person, and the last says nobody is left.
 - `tests/change_it.rs`: the change board and a workspace upgraded from 0.3.
 - `tests/service_it.rs`: problems, major incidents, catalog tasks and classes.
 - `tests/assets_it.rs`: the connector with ERP and Assets.
@@ -528,14 +541,17 @@ What the integration tests walk:
 ```text
 app.yaml                      the manifest (roles, shell entries, notification, assistant notes)
 connectors/assets/            the connector app that links items to fixed assets
+connectors/telecom/           the connector app that pages the on-call engineer by a call
 packages/itsm/                entities (itsm.yaml, desk.yaml), roles, approvals, seeds, messages, connection
 packages/itsm_assets/         the link from an item to an asset
+packages/itsm_telecom/        the on-call roster and the action that calls it
 src/
   desk.rs                     catalog requests, incidents, problems, major incidents
   changes.rs                  routes, risk score, calendar, freezes, review
   cmdb.rs                     classes, relations and the impact route
   discovery.rs, assets.rs     discovery sources, their operation and intake; the Assets link
   releases.rs                 releases that group changes
+  voice.rs, keys.rs           paging by a call: the roster's next person, what Telecom's events decide; IT Services' handle
   notes.rs, reports.rs, defaults.rs, automations.json
 ui/src/                       the desk, change, calendar, problems, major, catalog, items; locales ar and hi
 tests/                        integration tests against a real PostgreSQL

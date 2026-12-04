@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.10.0
+
+Needs the same platform as 0.6.0 and, for paging, Telecom 0.9. The `itsm` package is 0.7.0: one new action on Incident,
+`acknowledge`. The connector package `itsm_telecom` 0.1.0 (the connector app `itsm-telecom`) is new: it adds the entity
+`OnCallPerson` and four fields and one action on Incident. `ui/dist` rebuilt (the name catalogs).
+
+- **Take It** (`Incident.acknowledge`). The incident is In Progress and, when it had no assignee, the person who took it is
+  the assignee. The Service Desk or a Change Manager presses it; a repeat under the key answers what was done.
+- **Page the on-call engineer by a call** (where Telecom is installed). An assignment group has a roster
+  (`OnCallPerson`: person, number, position). **Call the On-Call Engineer** (`Incident.page_on_call`) calls the next person
+  through Telecom's operation `telecom.telecom_call.create` (one call per incident and position, under a key), which reads the
+  incident out and asks for 1 to take it or 2 to pass it on. A press of 1 takes the incident through Take It, once; a 2,
+  nothing pressed, busy, no answer, a failed or cancelled call calls the next person; with no one left the incident says
+  Nobody Left. A call Telecom's simulator played counts only in a sandbox: a simulated press elsewhere takes nothing and calls
+  no one. Only the call the incident waits on is heard, once.
+- **What changes for a test or a server:** `register` takes IT Services' own handle, so it is called inside the platform's
+  registration, `hooks.app("itsm", …)`, as the server does.
+- **What an agent may do is declared** (the platform's agent blocks) for what 0.7 to 0.10 added: the discovery source, the major incident review, the release and the on-call roster move no money, decide nothing and send nothing by themselves; the operations `report_item`, `add_change` and `remove_change` move no money, destroy nothing, decide nothing and reach no one outside the workspace; `page_on_call` moves no money, destroys nothing and decides nothing, but phones a person through Telecom at once (`external`).
+- Not built: schedules by day and week, escalation by time, and voice codes.
+
 ## 0.9.0
 
 Needs the same platform as 0.6.0. The `itsm` package is 0.6.0: one new entity, `Release`, and one field on ItChange

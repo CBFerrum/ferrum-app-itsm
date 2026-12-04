@@ -22,9 +22,11 @@ mod cmdb;
 mod defaults;
 mod desk;
 mod discovery;
+mod keys;
 mod notes;
 mod releases;
 mod reports;
+mod voice;
 
 use chrono::{DateTime, Utc};
 use ferrum_domain::reports::ReportSource;
@@ -46,8 +48,13 @@ pub fn packages() -> std::result::Result<Vec<ferrum_meta::Package>, ferrum_meta:
 }
 
 /// Registers this app's document hooks and its discovery intake. The connector's hook on
-/// configuration items runs only where `itsm_assets` is installed.
+/// configuration items runs only where `itsm_assets` is installed, and the paging of `itsm_telecom` only where it is.
+///
+/// Call it inside the platform's registration of the app, `hooks.app("itsm", …)`: it takes its own handle there, which
+/// places the paging call through Telecom's operation (`keys.rs`).
 pub fn register(hooks: &mut HookRegistry) {
+    let site: Arc<dyn ferrum_kernel::Site> = Arc::new(discovery::DiscoverySite);
+    keys::remember(&site, hooks.vault());
     hooks
         .register("ConfigurationItem", Arc::new(cmdb::CiHook))
         .register("DiscoverySource", Arc::new(discovery::SourceHook))
@@ -63,7 +70,12 @@ pub fn register(hooks: &mut HookRegistry) {
     hooks.scoped(&[CONNECTOR_PACKAGE.to_string()], |h| {
         h.register("ConfigurationItem", Arc::new(assets::AssetLinkHook));
     });
-    hooks.add_site("itsm", Arc::new(discovery::DiscoverySite));
+    // Paging by a call: the action on an incident and what Telecom says of the call, only where the connector is installed.
+    hooks.scoped(&[VOICE_PACKAGE.to_string()], |h| {
+        h.register("Incident", Arc::new(voice::PageHook));
+        h.add_event_sink(Arc::new(voice::CallEvents));
+    });
+    hooks.add_site("itsm", site);
 }
 
 /// The connector with Assets' package.
@@ -72,6 +84,13 @@ pub const CONNECTOR_PACKAGE: &str = "itsm_assets";
 /// The manifest of the connector app with Assets (`connectors/assets/app.yaml`): its package is
 /// `itsm_assets`, its code this crate's. It ships with IT Services.
 pub const CONNECTOR_MANIFEST: &str = include_str!("../connectors/assets/app.yaml");
+
+/// The connector with Telecom's package: paging the on-call engineer by a call.
+pub const VOICE_PACKAGE: &str = voice::PACKAGE;
+
+/// The manifest of the connector app with Telecom (`connectors/telecom/app.yaml`): its package is `itsm_telecom`, its code
+/// this crate's (`voice.rs`). It ships with IT Services.
+pub const TELECOM_CONNECTOR_MANIFEST: &str = include_str!("../connectors/telecom/app.yaml");
 
 /// This app's reports (listed in its menu, `packages/itsm/package.yaml`).
 pub fn reports() -> Vec<Arc<dyn ReportSource>> {
@@ -129,5 +148,8 @@ mod tests {
         assert!(UI.iter().any(|(p, _)| *p == "index.html") && !UI.iter().any(|(p, _)| p.starts_with('.')), "{}", ui.digest);
         let connector = ferrum_apps::AppManifest::parse(CONNECTOR_MANIFEST).expect("connectors/assets/app.yaml");
         assert_eq!(connector.packages, vec![CONNECTOR_PACKAGE.to_string()]);
+        let voice = ferrum_apps::AppManifest::parse(TELECOM_CONNECTOR_MANIFEST).expect("connectors/telecom/app.yaml");
+        assert_eq!((voice.id.as_str(), voice.packages.clone()), ("itsm-telecom", vec![VOICE_PACKAGE.to_string()]));
+        assert!(packages().expect("packages").iter().any(|p| p.manifest.package == VOICE_PACKAGE), "its package ships in the crate");
     }
 }

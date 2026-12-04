@@ -1,5 +1,5 @@
 package: itsm
-version: 0.6.0
+version: 0.7.0
 label: IT Services
 description: "Configuration items and their dependencies, a service catalog, incidents by priority with their targets, problems, and changes with approval, conflicts, freezes and impact"
 depends: [core]
